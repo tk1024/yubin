@@ -2,12 +2,12 @@
   "sources": [
     {
       "file": "utf_ken_all.csv",
-      "sha256": "33a3a1e14a69778282cfb22c17ba0b5f888669d091ada93e1ba960f259f6b2d5"
+      "sha256": "b2e2ebc544e91e3779d9bffdba39a676035374afe9588d98c3d48ff9dd801a29"
     },
     {
       "file": "JIGYOSYO.CSV",
-      "sha256": "1bb8a39625d7998569cf37ab03a37c5a5b91b23ff6b233aae975dc56a5f99798"
+      "sha256": "119db70ec31db29a37fff0471a4ea378ee1bc3cd7a035166db97d1a71e5656b6"
     }
   ],
-  "entries": 142917
+  "entries": 142909
 }
