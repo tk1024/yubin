@@ -163,6 +163,18 @@ pnpm build:address
 
 町字マスターの取得先は2026年12月時点の形式です。[デジタル庁のシステム更改](https://www.digital.go.jp/policies/base_registry_address/csv-format-change)後は旧形式の更新が止まるため、継続して最新版を使うには取得先と列定義の見直しが必要です。
 
+### 開発用の住所検索辞書
+
+`pnpm build:address` の後に `pnpm build:address-index` を実行すると、町字の件数を確認し、`src/__generated__/address.bin` を生成します。辞書には町名までの住所と検索キーを収録し、丁目や郵便番号の条件は元の中間データに残します。辞書と検索機能はまだ npm パッケージに含めていません。
+
+リポジトリ直下で次のコマンドを実行すると、生成した辞書を使って検索できます。
+
+```bash
+pnpm exec tsx -e 'import { readFileSync } from "node:fs"; import { createAddressSearch } from "./src/address/search"; const search = createAddressSearch(readFileSync("src/__generated__/address.bin")); console.log(search("中央区晴"))'
+```
+
+都道府県・郡・市区町村・政令市の区・町名の先頭から検索します。「中央区」では区までを返し、「中央区晴」と続けると「東京都中央区晴海」が候補になります。完全一致を優先し、同順位では元データの登録順に表示します。既定は先頭20件で、`search("中央区", { limit: 1, offset: 0 })` のように取得範囲を指定できます。`hasMore` は続きの有無を表します。
+
 ### 順引きデータの取得と検証
 
 ```bash
