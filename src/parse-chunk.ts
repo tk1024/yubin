@@ -1,5 +1,6 @@
 import { inflateSync } from "fflate";
 import type { OfficeRow } from "./address/office-key";
+import { decodeSuffixes } from "./address/suffixes";
 import type { Address, LiteAddress } from "./types";
 import { readVarints } from "./varint";
 
@@ -65,7 +66,11 @@ function findCode(codes: Uint32Array, suffix: number) {
 }
 
 // 一つの上2桁に対し下5桁は一意。標準と事業所を別々の昇順で保存する。
-function parseChunk(bytes: Uint8Array, kana?: () => string) {
+function parseChunk(
+  bytes: Uint8Array,
+  alphabet: Uint8Array,
+  kana?: () => string,
+) {
   const data = inflateSync(bytes);
   const header = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const textStart = header.getUint32(0, true);
@@ -77,7 +82,9 @@ function parseChunk(bytes: Uint8Array, kana?: () => string) {
     officeCities,
     officeOldCodes,
     postOffices,
-  ]: PostalText = JSON.parse(decoder.decode(data.subarray(textStart)));
+  ]: PostalText = JSON.parse(
+    decodeSuffixes(alphabet, data.subarray(textStart)),
+  );
   const n = towns.length,
     m = postOffices.length;
   const standard = {
@@ -134,6 +141,7 @@ export function createPostalTable(
   const groups = new Map<string, ReturnType<typeof parseChunk> | null>();
   const cities = new Map<string, Record<string, City>>();
   const cache = new Map<string, LiteAddress>();
+  let textAlphabet: Uint8Array | undefined;
   let alphabet: string | undefined;
   let towns: string[] | undefined;
   let readings: string[] | undefined;
@@ -173,7 +181,8 @@ export function createPostalTable(
       const bytes = chunk(prefix);
       if (bytes) {
         const read = kana && kanaReader(kana, prefix);
-        group = parseChunk(bytes, read);
+        textAlphabet ??= unpack(chunk, "alphabet");
+        group = parseChunk(bytes, textAlphabet, read);
       } else group = null;
       groups.set(prefix, group);
     }

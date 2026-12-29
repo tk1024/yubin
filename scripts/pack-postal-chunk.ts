@@ -8,6 +8,7 @@ import {
   type PostalText,
 } from "../src/parse-chunk";
 import type { Address, KenAllAddress } from "../src/types";
+import { createSuffixEncoder } from "./pack-suffixes";
 import { writeVarint } from "./varint";
 
 function json(value: unknown) {
@@ -160,9 +161,9 @@ function packGroup(
   const header = Buffer.alloc(4);
   header.writeUInt32LE(4 + numbers.length);
   return {
-    core: deflateSync(
-      Buffer.concat([header, Buffer.from(numbers), json(text)]),
-    ),
+    header,
+    numbers: Buffer.from(numbers),
+    text: JSON.stringify(text),
     kana: packKana([...cities.readings, ...townKana, ...namesKana], symbols),
   };
 }
@@ -218,10 +219,22 @@ export function packPostalChunks(
     lookup,
     (key) => kana[key],
   );
-  for (const [prefix, rows] of groups) {
-    const packed = packGroup(rows, master, symbols, ids);
-    chunks[prefix] = packed.core;
-    kana[prefix] = packed.kana;
+  // 住所の出現頻度を全国で集計し、各地域を同じ文字辞書で符号化する。
+  const blocks = Array.from(groups, ([prefix, rows]) => ({
+    prefix,
+    rows,
+    ...packGroup(rows, master, symbols, ids),
+  }));
+  const encoder = createSuffixEncoder(
+    blocks.map((block) => block.text).join(""),
+  );
+  chunks.alphabet = deflateSync(encoder.alphabet);
+  for (const block of blocks) {
+    const { prefix, rows, header, numbers, text } = block;
+    chunks[prefix] = deflateSync(
+      Buffer.concat([header, numbers, encoder.encode(text)]),
+    );
+    kana[prefix] = block.kana;
     for (const row of rows) deepStrictEqual(get(row.postalCode), row);
   }
   return { chunks, kana };
