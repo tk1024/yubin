@@ -2,56 +2,20 @@
  * CSV → 圧縮チャンク変換スクリプト
  *
  * raw/utf_ken_all.csv と raw/JIGYOSYO.CSV を読み込み、
- * 郵便番号の上位3桁ごとに CSV を作成、deflate 圧縮し、
+ * 郵便番号の上位3桁ごとに列単位でデータを整理、deflate 圧縮し、
  * 索引と連結して src/__generated__/chunks.bin に出力する。
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { deflateSync } from "fflate";
 import type { Address } from "../src/types";
+import { packPostalChunk } from "./pack-postal-chunk";
 import { readJigyosyo, readKenAll } from "./postal-rows";
 import { packChunks, writeDictionary } from "./write-dictionary";
 
 const ROOT = join(__dirname, "..");
 const RAW_DIR = join(ROOT, "raw");
 const GENERATED_DIR = join(ROOT, "src", "__generated__");
-
-/** Address を CSV 行に変換 */
-function toCsvRow(entry: Address): string {
-  if (entry.source === "ken_all") {
-    return [
-      "k",
-      entry.postalCode,
-      entry.oldPostalCode,
-      entry.jisCode,
-      entry.prefecture,
-      entry.prefectureKana,
-      entry.city,
-      entry.cityKana,
-      entry.town,
-      entry.townKana,
-      entry.multiPostalCode ? 1 : 0,
-      entry.koazabanchi ? 1 : 0,
-      entry.chome ? 1 : 0,
-      entry.multiTown ? 1 : 0,
-    ].join(",");
-  }
-  return [
-    "j",
-    entry.postalCode,
-    entry.oldPostalCode,
-    entry.jisCode,
-    entry.prefecture,
-    entry.city,
-    entry.town,
-    entry.streetAddress,
-    entry.companyName,
-    entry.companyNameKana,
-    entry.postOffice,
-    entry.codeType,
-  ].join(",");
-}
 
 function main() {
   mkdirSync(GENERATED_DIR, { recursive: true });
@@ -66,33 +30,20 @@ function main() {
   }
   console.log(`Total merged entries: ${merged.size}`);
 
-  // 上位3桁でグルーピング → CSV → deflate
-  const csvChunks = new Map<string, string[]>();
+  const groups = new Map<string, Address[]>();
   for (const [code, entry] of merged) {
     const prefix = code.slice(0, 3);
-    let rows = csvChunks.get(prefix);
-    if (!rows) {
-      rows = [];
-      csvChunks.set(prefix, rows);
-    }
-    rows.push(toCsvRow(entry));
+    const rows = groups.get(prefix) ?? [];
+    rows.push(entry);
+    groups.set(prefix, rows);
   }
 
   const chunks: Record<string, Uint8Array> = {};
-  let totalCsvBytes = 0;
-  let totalCompressedBytes = 0;
-
-  for (const [prefix, rows] of csvChunks) {
-    const csv = rows.join("\n");
-    const csvBytes = new TextEncoder().encode(csv);
-    const compressed = deflateSync(csvBytes);
-
-    totalCsvBytes += csvBytes.length;
-    totalCompressedBytes += compressed.length;
-    chunks[prefix] = compressed;
+  for (const [prefix, rows] of groups) {
+    chunks[prefix] = packPostalChunk(prefix, rows);
   }
-
-  writeDictionary(GENERATED_DIR, "chunks", packChunks(chunks));
+  const bytes = packChunks(chunks);
+  writeDictionary(GENERATED_DIR, "chunks", bytes);
 
   // Stable metadata can be compared even though generated chunks are ignored.
   const sources = ["utf_ken_all.csv", "JIGYOSYO.CSV"].map((file) => ({
@@ -106,11 +57,7 @@ function main() {
     `${JSON.stringify({ sources, entries: merged.size }, null, 2)}\n`,
   );
 
-  console.log(`CSV total: ${(totalCsvBytes / 1024 / 1024).toFixed(2)} MB`);
-  console.log(
-    `Deflated total: ${(totalCompressedBytes / 1024 / 1024).toFixed(2)} MB`,
-  );
-  console.log(`Chunks: ${csvChunks.size}`);
+  console.log("chunks.bin", bytes.length, "bytes", groups.size, "chunks");
 }
 
 main();
