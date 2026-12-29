@@ -70,6 +70,24 @@ getAddress("〒150-0001");   // OK
 郵便番号を正規化します（ハイフン除去・全角→半角変換・`〒` 除去）。
 正規化後に7桁の数字でない場合は `null` を返します。
 
+### `normalizeAddressInput(input: string): string`
+
+住所の入力を整えます。`yubin/normalize` から読み込むと、郵便番号の辞書を読み込まずに使えます。
+
+```ts
+import { normalizeAddressInput } from "yubin/normalize";
+
+normalizeAddressInput("　東京都中央区晴海１－２－３　");
+// => "東京都中央区晴海1-2-3"
+
+normalizeAddressInput("花巻市十二丁目 第三ビル５０１号室");
+// => "花巻市十二丁目 第三ビル501号室"
+```
+
+前後の空白を除き、全角数字を半角に変換します。`－`、`‐`、`−`、`ー` は両隣が数字のときだけ `-` に揃えます。
+漢数字、異体字、住所の途中の空白は保持します。住所の補完や実在確認は行いません。
+同じモジュールから `normalizePostalCode` も利用できます。
+
 ## Types
 
 ```ts
