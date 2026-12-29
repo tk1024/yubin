@@ -6,119 +6,15 @@
  * base64 エンコードして src/__generated__/chunks.ts に出力する。
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateSync } from "fflate";
-import type { Address, JigyosyoAddress, KenAllAddress } from "../src/types";
+import type { Address } from "../src/types";
+import { readJigyosyo, readKenAll } from "./postal-rows";
 
 const ROOT = join(__dirname, "..");
 const RAW_DIR = join(ROOT, "raw");
 const GENERATED_DIR = join(ROOT, "src", "__generated__");
-
-/** CSVの1行をカンマで分割（ダブルクォート内のカンマを考慮） */
-function parseCsvLine(line: string): string[] {
-  const result: string[] = [];
-  let current = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && i + 1 < line.length && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === "," && !inQuotes) {
-      result.push(current);
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  result.push(current);
-  return result;
-}
-
-function loadKenAll(): Map<string, KenAllAddress> {
-  const filePath = join(RAW_DIR, "utf_ken_all.csv");
-  if (!existsSync(filePath)) {
-    throw new Error(`File not found: ${filePath}`);
-  }
-
-  const content = readFileSync(filePath, "utf-8");
-  const lines = content.split("\n").filter((l) => l.trim());
-  const map = new Map<string, KenAllAddress>();
-
-  for (const line of lines) {
-    const cols = parseCsvLine(line);
-    const postalCode = cols[2];
-    if (!postalCode || postalCode.length !== 7) continue;
-
-    const entry: KenAllAddress = {
-      source: "ken_all",
-      postalCode,
-      oldPostalCode: cols[1],
-      jisCode: cols[0],
-      prefectureKana: cols[3],
-      cityKana: cols[4],
-      townKana: cols[5],
-      prefecture: cols[6],
-      city: cols[7],
-      town: cols[8],
-      multiPostalCode: cols[9] === "1",
-      koazabanchi: cols[10] === "1",
-      chome: cols[11] === "1",
-      multiTown: cols[12] === "1",
-    };
-
-    // 同一郵便番号が複数行ある場合は最初のエントリを採用
-    if (!map.has(postalCode)) {
-      map.set(postalCode, entry);
-    }
-  }
-
-  console.log(`Loaded ${map.size} entries from utf_ken_all.csv`);
-  return map;
-}
-
-function loadJigyosyo(): Map<string, JigyosyoAddress> {
-  const filePath = join(RAW_DIR, "JIGYOSYO.CSV");
-  if (!existsSync(filePath)) {
-    throw new Error(`File not found: ${filePath}`);
-  }
-
-  const content = readFileSync(filePath, "utf-8");
-  const lines = content.split("\n").filter((l) => l.trim());
-  const map = new Map<string, JigyosyoAddress>();
-
-  for (const line of lines) {
-    const cols = parseCsvLine(line);
-    const postalCode = cols[7];
-    if (!postalCode || postalCode.length !== 7) continue;
-
-    const entry: JigyosyoAddress = {
-      source: "jigyosyo",
-      postalCode,
-      oldPostalCode: cols[8],
-      jisCode: cols[0],
-      prefecture: cols[3],
-      city: cols[4],
-      town: cols[5],
-      streetAddress: cols[6],
-      companyName: cols[2],
-      companyNameKana: cols[1],
-      postOffice: cols[9],
-      codeType: cols[10] === "1" ? 1 : 0,
-    };
-
-    map.set(postalCode, entry);
-  }
-
-  console.log(`Loaded ${map.size} entries from JIGYOSYO.CSV`);
-  return map;
-}
 
 /** Address を CSV 行に変換 */
 function toCsvRow(entry: Address): string {
@@ -159,16 +55,13 @@ function toCsvRow(entry: Address): string {
 function main() {
   mkdirSync(GENERATED_DIR, { recursive: true });
 
-  const kenAll = loadKenAll();
-  const jigyosyo = loadJigyosyo();
-
-  // マージ（事業所データ優先）
+  // 順引きでは標準の先頭行を採用し、事業所の番号を優先する。
   const merged = new Map<string, Address>();
-  for (const [code, entry] of kenAll) {
-    merged.set(code, entry);
+  for (const entry of readKenAll(RAW_DIR)) {
+    if (!merged.has(entry.postalCode)) merged.set(entry.postalCode, entry);
   }
-  for (const [code, entry] of jigyosyo) {
-    merged.set(code, entry);
+  for (const entry of readJigyosyo(RAW_DIR)) {
+    merged.set(entry.postalCode, entry);
   }
   console.log(`Total merged entries: ${merged.size}`);
 
