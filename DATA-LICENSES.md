@@ -6,9 +6,11 @@ yubin のソースコードには [MIT ライセンス](./LICENSE) が適用さ�
 
 yubin プロジェクトは、日本郵便株式会社の[郵便番号データ](https://www.post.japanpost.jp/service/search/zipcode/download/utf-readme.html)と[大口事業所個別番号データ](https://www.post.japanpost.jp/service/search/zipcode/download/office/readme.html)を郵便番号ごとに集約・圧縮して、順引き用の辞書を作成しています。
 
+逆引き用には、日本郵便の標準郵便番号データから町域ごとの郵便番号と適用条件を抽出し、都道府県別に圧縮しました。下記の全国町字マスターから作成した住所辞書と照合し、日本郵便の町域表記を補う索引も作成しました。
+
 日本郵便株式会社は、この 2 種類のデータについて著作権を主張せず、自由な配布を認めています。
 
-### 住所サジェスト用の辞書
+### 住所サジェスト・逆引き用の全国辞書
 
 出典はデジタル庁の[全国 町字マスター](https://dataset.address-br.digital.go.jp/datasets/b80e77a0e2d24e5692be4af885eb3de7/about)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)、[ABR 利用規約](https://www.digital.go.jp/policies/base_registry_address_tos)）です。yubin プロジェクトが廃止行を除き、都道府県から町名までの住所を抽出・集約して、検索キーを正規化し、圧縮しました。
 

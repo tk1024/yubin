@@ -3,11 +3,13 @@ import { nationalIndex } from "./national";
 import { numberLength } from "./number";
 import type { SuggestItem } from "./search";
 
+type Index = typeof nationalIndex;
+
 // 入力の先頭から辞書にある間だけ伸ばす。前方一致だけの町名は採用しない。
-function longestPlace(text: string) {
+function longestPlace(text: string, index: Index) {
   const candidates: SuggestItem[] = [];
   if (!text) return { length: 0, candidates };
-  const { search, postings, item } = nationalIndex.getDictionary();
+  const { search, postings, item } = index.getDictionary();
   let length = 0;
   let key = 0;
   for (let i = 1; i <= text.length; i++) {
@@ -29,7 +31,7 @@ function longestPlace(text: string) {
 }
 
 /** 原文中の位置は UTF-16 の半開区間。未解釈の残りを後段の地域別判定に渡す。 */
-export function parseAddress(input: string) {
+export function parseAddress(input: string, supplement?: Index) {
   const text = normalizeAddressInput(input);
   // 現在の正規化は外側の空白を除き、文字列の長さを変えない。
   const offset = input.length - input.trimStart().length;
@@ -47,7 +49,18 @@ export function parseAddress(input: string) {
   function skipSpace(pos: number) {
     return text.length - text.slice(pos).trimStart().length;
   }
-  const { length, candidates } = longestPlace(text);
+  const base = longestPlace(text, nationalIndex);
+  const other = supplement && longestPlace(text, supplement);
+  const { length, candidates } =
+    other && other.length > base.length ? other : base;
+  if (other && other.length === base.length) {
+    // 日本郵便の補助索引と全国索引で同一の市区町村が重なる場合がある。
+    const seen = new Set(candidates.map((c) => `${c.level}\0${c.address}`));
+    for (const candidate of other.candidates) {
+      if (!seen.has(`${candidate.level}\0${candidate.address}`))
+        candidates.push(candidate);
+    }
+  }
   const start = skipSpace(length);
   const town =
     candidates.length > 0 && candidates.every((c) => c.level === "town");

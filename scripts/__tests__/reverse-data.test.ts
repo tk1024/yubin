@@ -1,0 +1,47 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { inflateSync, strFromU8 } from "fflate";
+import { expect, it, onTestFinished } from "vitest";
+import { buildCorpus } from "../address-corpus";
+import { reverseData } from "../reverse-data";
+
+it("案内行を除外し、同じ町域の条件と同じ郵便番号の別町域を残す", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "yubin-reverse-"));
+  onTestFinished(() => rm(dir, { recursive: true, force: true }));
+  const rows = [
+    ["0000000", "以下に掲載がない場合"],
+    ["0000001", "港町（１〜３丁目）"],
+    ["0000002", "港町（その他）"],
+    ["0000001", "一円"],
+    ["0000003", "浜村一円"],
+    ["0000004", "浜村の次に１〜６６３番地がくる場合"],
+  ];
+  await writeFile(
+    join(dir, "utf_ken_all.csv"),
+    rows
+      .map(
+        ([code, town]) =>
+          `12345,000,${code},,,,県,浜市南区,${town},0,0,0,0,0,0`,
+      )
+      .join("\n"),
+  );
+  const national = await buildCorpus([
+    { prefecture: "県", county: "", city: "浜市", ward: "南区", town: "港町" },
+  ]);
+  const { chunks, extra } = await reverseData(dir, national);
+  expect(
+    JSON.parse(strFromU8(inflateSync(Buffer.from(chunks.県, "base64")))),
+  ).toEqual([
+    [
+      "県浜市南区港町",
+      [
+        ["0000001", "１〜３丁目"],
+        ["0000002", "その他"],
+      ],
+    ],
+    ["県浜市南区一円", [["0000001", ""]]],
+  ]);
+  expect(extra?.keys).toContain("南区一円");
+  expect(extra?.keys).not.toContain("港町");
+});

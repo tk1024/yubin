@@ -4,6 +4,7 @@ import { zipSync } from "fflate";
 import { frontCoded } from "../src/address/front-coded";
 import { buildCorpus, corpus } from "./address-corpus";
 import { readTowns } from "./address-data";
+import { reverseData } from "./reverse-data";
 
 export async function buildAddressIndex(file: string) {
   return encode(await corpus(file));
@@ -32,19 +33,32 @@ function encode({
   );
 }
 
-if (require.main === module) {
+async function main() {
   const dir = join(__dirname, "../src/__generated__");
   const raw = join(__dirname, "../raw");
-  const index = process.argv.includes("--town-only")
-    ? buildSuggestIndex(raw)
-    : buildAddressIndex(join(raw, "addresses.jsonl"));
-  index.then((bytes) => {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "address.bin"), bytes);
-    writeFileSync(
-      join(dir, "suggest.ts"),
-      `// Generated file - do not edit\nexport const dictionary: string = "${Buffer.from(bytes).toString("base64")}";\n`,
-    );
-    console.log("address.bin", bytes.length, "bytes");
-  });
+  const national = process.argv.includes("--town-only")
+    ? await buildCorpus(readTowns(raw))
+    : await corpus(join(raw, "addresses.jsonl"));
+  const { chunks, extra } = await reverseData(raw, national);
+  const supplement = extra ? Buffer.from(encode(extra)).toString("base64") : "";
+  const bytes = encode(national);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "address.bin"), bytes);
+  writeFileSync(
+    join(dir, "suggest.ts"),
+    `// Generated file - do not edit\nexport const dictionary: string = "${Buffer.from(bytes).toString("base64")}";\n`,
+  );
+  writeFileSync(
+    join(dir, "reverse.ts"),
+    `// Generated file - do not edit\nexport const supplement: string = "${supplement}";\nexport const chunks: Record<string,string> = ${JSON.stringify(chunks)};\n`,
+  );
+  console.log(
+    "address.bin",
+    bytes.length,
+    "bytes",
+    "supplemental keys",
+    extra?.keys.length ?? 0,
+  );
 }
+
+if (require.main === module) main();

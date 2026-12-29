@@ -32,7 +32,7 @@ export function corpus(file: string) {
 }
 
 // 町名までの表示を共有し、各階層から始まる検索キーを登録する。
-export async function buildCorpus(rows: AsyncIterable<Town>) {
+export async function buildCorpus(rows: AsyncIterable<Town> | Iterable<Town>) {
   const ids = new Set<string>();
   const groups = new Map<string, Posting[]>();
   let towns = 0;

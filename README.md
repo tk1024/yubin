@@ -1,8 +1,9 @@
 # yubin
 
-Japanese postal code lookup and address suggestions. Offline, sync API. Node.js / browser.
+Japanese postal code lookup, reverse lookup and address suggestions. Offline, sync API. Node.js / browser.
 
-- 標準郵便番号（ken_all）と事業所個別郵便番号（JIGYOSYO）の両方に対応
+- 住所から標準郵便番号を逆引き。番号を絞り切れない場合は候補を取得可能
+- 順引きは標準郵便番号（ken_all）と事業所個別郵便番号（JIGYOSYO）の両方に対応
 - 都道府県・郡・市区町村・区・町名の先頭から全国の住所候補を検索
 - 同期 API — `await` 不要
 - Node.js / ブラウザ両対応
@@ -124,7 +125,41 @@ if (first.hasMore) {
 | `level` | 最後に一致した階層。下記の5つのフィールド名のいずれか |
 | `prefecture`, `county`, `city`, `ward`, `town` | 都道府県、郡、市区町村、政令市の区、町名。該当しない欄は空文字。東京23区は `city` に入ります。 |
 
-パッケージには順引きとサジェストの両方の辞書が入ります。`yubin` や `yubin/normalize` だけを使う場合、サジェスト辞書は読み込まれません。`yubin/suggest` の JavaScript は辞書を含めて約4.6 MB（通信圧縮前、データにより変動）です。初めて空白以外の文字を入力したときに辞書を同期的に展開し、以後は再利用します。ブラウザで初回の入力時に画面が止まる場合は、Web Worker 内での実行を検討してください。
+パッケージには順引き・サジェスト・逆引きの辞書が入ります。`yubin` や `yubin/normalize` だけを使う場合、サジェスト辞書は読み込まれません。`yubin/suggest` の JavaScript は辞書を含めて約4.6 MB（通信圧縮前、データにより変動）です。初めて空白以外の文字を入力したときに辞書を同期的に展開し、以後は再利用します。ブラウザで初回の入力時に画面が止まる場合は、Web Worker 内での実行を検討してください。
+
+### 住所から標準郵便番号を取得する
+
+```ts
+import { getPostalCode, resolvePostalCode } from "yubin/reverse";
+
+getPostalCode("中央区晴海");               // "1040053"
+getPostalCode("東京都中央区晴海１－２－３"); // "1040053"
+getPostalCode("函館市赤川");               // "0410805"
+getPostalCode("晴海");                     // null
+
+const result = resolvePostalCode("晴海");
+// result.status は "ambiguous"
+// result.codes は ["0540064", "1040053", "7390622"]（順不同）
+if (result.status === "ambiguous") {
+  console.log(result.candidates.map(c => [c.address, c.postalCode, c.condition]));
+}
+```
+
+`getPostalCode(input: string)` は番号を確定できた場合にだけ7桁の文字列を返します。候補や判定の理由が必要なら `resolvePostalCode(input: string)` を使います。どちらもサジェストの表示件数にかかわらず、入力の先頭から最も長く一致した地名の全候補を調べます。「晴海」に「晴海町」は含みません。
+
+| `status` | 意味 | `postalCode` |
+|---|---|---|
+| `unique` | すべての候補から同じ番号に確定 | 7桁の文字列 |
+| `ambiguous` | 同名の住所がある（`reason: "address"`）、または町域内で番号が分かれる（`"condition"`） | `null` |
+| `notFound` | 空欄、または町名まで一致する候補がない | `null` |
+| `unresolved` | 入力の一部が未解釈（`"unparsed"`）、対応する番号を確認できない候補がある（`"unmatched"`）、または条件を判定できない（`"condition"`） | `null` |
+
+`codes` は重複を除いた候補番号、`candidates` は住所・番号・日本郵便の括弧内の条件（条件なしは空文字）の一覧です。未解決のときは候補が1件でも自動入力を避けてください。`PostalCodeResult` と `PostalCandidate` を型として読み込めます。
+
+- 「島田市牧之原254番地」は `4280049`、除外範囲の「島田市牧之原255番地」は `4270108` です。「島田市牧之原255」のように単位が不明なら判定を保留します。
+- 数字で明示した丁目・番地の一部の範囲、列挙、除外条件に対応します。住所の実在や番地の有効性の検証は行いません。「以下に掲載がない場合」の番号で未知の町名を補いません。
+- 事業所個別番号、階別の番号、京都の通り名、漢数字と算用数字の読み替えなどには未対応です。例えば「札幌市中央区北一条西2丁目」は判定できますが、「北1条西」への読み替えは行いません。
+- `yubin/reverse` はサジェストと全国辞書を共有し、日本郵便の表記を補う索引と都道府県別の番号・条件を使います。初回に索引を同期展開し、番号・条件は必要な都道府県から順に展開します。
 
 ## Types
 
@@ -182,7 +217,7 @@ type Address = KenAllAddress | JigyosyoAddress;
 
 ### 開発用の住所データ
 
-逆引き用の中間データの生成には、日本郵便の2ファイルとデジタル庁の全国町字マスター、町字・郵便番号変換表を使います。依存関係をインストールしてから次の順で実行してください。
+町字IDと郵便番号の対応を検証する中間データの生成には、日本郵便の2ファイルとデジタル庁の全国町字マスター、町字・郵便番号変換表を使います。依存関係をインストールしてから次の順で実行してください。
 
 ```bash
 pnpm download:address
@@ -203,9 +238,9 @@ pnpm build:address
 
 町字マスターの取得先は2026年12月時点の形式です。[デジタル庁のシステム更改](https://www.digital.go.jp/policies/base_registry_address/csv-format-change)後は旧形式の更新が止まるため、継続して最新版を使うには取得先と列定義の見直しが必要です。
 
-中間データから同じ検索辞書を作る場合は、続けて `pnpm build:address-index` を実行します。出力先は `src/__generated__/address.bin` と、パッケージに組み込むための `src/__generated__/suggest.ts` です。
+中間データと日本郵便の標準CSVから辞書を作る場合は、続けて `pnpm build:address-index` を実行します。`src/__generated__/` に `address.bin`、`suggest.ts`、`reverse.ts` が生成されます。
 
-### 順引き・サジェスト用データの取得と検証
+### 順引き・サジェスト・逆引き用データの取得と検証
 
 ```bash
 pnpm install --frozen-lockfile
@@ -215,7 +250,7 @@ pnpm typecheck && pnpm test && pnpm build
 ```
 
 `download:data` は日本郵便の2ファイルと全国町字マスターを取得し、HTTP応答、ZIP、文字コード、CSVの形式と最低件数を検証します。
-`build:data` は、順引きとサジェストの辞書を生成し、日本郵便の2ファイルのSHA-256と収録件数を `postal-data.json` に記録します。
+`build:data` は、順引き・サジェスト・逆引きの辞書を生成し、日本郵便の2ファイルのSHA-256と収録件数を `postal-data.json` に記録します。
 このファイルはnpmパッケージにも同梱されるため、収録データを確認できます。
 
 日次更新は `.github/workflows/release.yml` に集約しています。毎日9:23 JSTに以下を実行します。
