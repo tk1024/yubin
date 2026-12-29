@@ -1,4 +1,3 @@
-import { inflateSync } from "fflate";
 import { load } from "./__generated__/chunks.cjs";
 import { chunkReader } from "./dictionary";
 import { normalizePostalCode } from "./normalize";
@@ -18,9 +17,7 @@ function loadChunk(prefix: string): Map<string, Address> | null {
     return null;
   }
 
-  const decompressed = inflateSync(compressed);
-  const csv = new TextDecoder().decode(decompressed);
-  const map = parseChunk(csv);
+  const map = parseChunk(prefix, compressed);
 
   cache.set(prefix, map);
   return map;
