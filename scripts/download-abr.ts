@@ -1,12 +1,16 @@
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { unzipSync } from "fflate";
 import { linkColumns, townColumns } from "./abr-columns";
 
+export const townUrl =
+  "https://data.address-br.digital.go.jp/mt_town/mt_town_all.csv.zip";
+
 const sources = [
   {
-    url: "https://data.address-br.digital.go.jp/mt_town/mt_town_all.csv.zip",
+    url: townUrl,
     file: "mt_town_all.csv",
     columns: townColumns,
   },
@@ -26,6 +30,7 @@ export async function downloadAbr(
   await mkdir(dir, { recursive: true });
   const stage = await mkdtemp(join(dir, ".abr-"));
   try {
+    let town = null;
     for (const { url, file, columns } of selected) {
       const response = await fetchZip(url, {
         signal: AbortSignal.timeout(120_000),
@@ -47,12 +52,28 @@ export async function downloadAbr(
       if (rows < 500_000) {
         throw new Error(`${file}: unexpectedly few rows (${rows})`);
       }
+      if (url === townUrl) {
+        const modified = Date.parse(
+          response.headers.get("Last-Modified") ?? "",
+        );
+        town = {
+          url,
+          lastModified: Number.isFinite(modified)
+            ? new Date(modified).toISOString()
+            : null,
+          zipSha256: createHash("sha256").update(archive).digest("hex"),
+          csvSha256: createHash("sha256").update(bytes).digest("hex"),
+          rows,
+        };
+      }
       await writeFile(join(stage, file), bytes);
       console.log(`${file}: ${rows} rows`);
     }
+    if (!town) throw new Error("missing town source");
     for (const { file } of selected) {
       await rename(join(stage, file), join(dir, file));
     }
+    return town;
   } finally {
     await rm(stage, { recursive: true, force: true });
   }
