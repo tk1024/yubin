@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { getPostalCode, resolvePostalCode } from "../reverse";
 import { reverseCases } from "./fixtures/address-search";
 
-const standardCases = reverseCases.filter(
-  (row) => !("source" in row) || row.source !== "jigyosyo",
-);
-
-describe("標準郵便番号の逆引き", () => {
-  it.each(standardCases)("「$input」の判定と候補番号を返す", (expected) => {
+describe("郵便番号の逆引き", () => {
+  it.each(reverseCases)("「$input」の判定と候補番号を返す", (expected) => {
     const { input } = expected;
     const result = resolvePostalCode(input);
     expect(result.status).toBe(expected.status);
+    if ("source" in expected)
+      expect([...new Set(result.candidates.map((c) => c.source))]).toEqual([
+        expected.source,
+      ]);
     expect([...result.codes].sort()).toEqual([...expected.codes].sort());
     const code = expected.status === "unique" ? expected.codes[0] : null;
     expect(result.postalCode).toBe(code);
@@ -38,6 +38,7 @@ describe("標準郵便番号の逆引き", () => {
     const result = resolvePostalCode("青森市駒込");
     expect(result).toMatchObject({ status: "ambiguous", reason: "condition" });
     expect(result.candidates).toContainEqual({
+      source: "ken_all",
       address: "青森県青森市駒込",
       postalCode: "0300954",
       condition: "月見野",
@@ -78,9 +79,9 @@ describe("標準郵便番号の逆引き", () => {
     "中央区",
     "中央区晴",
     "東京都渋谷区神宮前存在しない町",
-    "東京都中央区晴海オフィスタワーＸ３階",
-    "札幌市中央区北1条西2丁目 札幌市役所",
-    "金沢市浅野本町ロ104番地 トヨタモビリティ石川株式会社",
+    "東京都中央区晴海オフィスタワーＸ300階",
+    "札幌市中央区北1条西3丁目 札幌市役所",
+    "金沢市浅野本町ロ104番地 トヨタモビリティ石川",
   ])("入力途中や未解釈の条件から標準番号を確定しない「%s」", (input) => {
     const result = resolvePostalCode(input);
     expect(result.status).not.toBe("unique");

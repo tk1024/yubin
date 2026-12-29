@@ -4,6 +4,7 @@ import { zipSync } from "fflate";
 import { frontCoded } from "../src/address/front-coded";
 import { buildCorpus, corpus, jsonTowns } from "./address-corpus";
 import { readTowns } from "./address-data";
+import { officeData } from "./office-data";
 import { RegionalNames } from "./regional";
 import { reverseData } from "./reverse-data";
 
@@ -45,6 +46,7 @@ async function main() {
   const { chunks, extra } = await reverseData(raw, national, regional);
   const supplement = extra ? Buffer.from(encode(extra)).toString("base64") : "";
   const bytes = encode(national);
+  const offices = officeData(raw);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "address.bin"), bytes);
   writeFileSync(
@@ -54,6 +56,10 @@ async function main() {
   writeFileSync(
     join(dir, "reverse.ts"),
     `// Generated file - do not edit\nexport const supplement: string = "${supplement}";\nexport const chunks: Record<string,string> = ${JSON.stringify(chunks)};\n`,
+  );
+  writeFileSync(
+    join(dir, "offices.ts"),
+    `// Generated file - do not edit\nexport const offices: Record<number,string> = ${JSON.stringify(offices)};\n`,
   );
   console.log(
     "address.bin",

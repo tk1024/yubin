@@ -2,7 +2,7 @@
 
 Japanese postal code lookup, reverse lookup and address suggestions. Offline, sync API. Node.js / browser.
 
-- 住所から標準郵便番号を逆引き。番号を絞り切れない場合は候補を取得可能
+- 住所から標準郵便番号や事業所個別番号を逆引き。番号を絞り切れない場合は候補を取得可能
 - 順引きは標準郵便番号（ken_all）と事業所個別郵便番号（JIGYOSYO）の両方に対応
 - 都道府県・郡・市区町村・区・町名の先頭から全国の住所候補を検索
 - 同期 API — `await` 不要
@@ -127,7 +127,7 @@ if (first.hasMore) {
 
 パッケージには順引き・サジェスト・逆引きの辞書が入ります。`yubin` や `yubin/normalize` だけを使う場合、サジェスト辞書は読み込まれません。`yubin/suggest` の JavaScript は辞書を含めて約4.6 MB（通信圧縮前、データにより変動）です。初めて空白以外の文字を入力したときに辞書を同期的に展開し、以後は再利用します。ブラウザで初回の入力時に画面が止まる場合は、Web Worker 内での実行を検討してください。
 
-### 住所から標準郵便番号を取得する
+### 住所から郵便番号を取得する
 
 ```ts
 import { getPostalCode, resolvePostalCode } from "yubin/reverse";
@@ -145,21 +145,44 @@ if (result.status === "ambiguous") {
 }
 ```
 
-`getPostalCode(input: string)` は番号を確定できた場合にだけ7桁の文字列を返します。候補や判定の理由が必要なら `resolvePostalCode(input: string)` を使います。どちらもサジェストの表示件数にかかわらず、入力の先頭から最も長く一致した地名の全候補を調べます。「晴海」に「晴海町」は含みません。
+`getPostalCode(input: string, options?: ReverseOptions)` は番号を確定できた場合にだけ7桁の文字列を返します。候補や判定の理由が必要なら `resolvePostalCode(input: string, options?: ReverseOptions)` を使います。どちらもサジェストの表示件数にかかわらず、入力の先頭から最も長く一致した地名の全候補を調べます。「晴海」に「晴海町」は含みません。
 
 | `status` | 意味 | `postalCode` |
 |---|---|---|
 | `unique` | すべての候補から同じ番号に確定 | 7桁の文字列 |
-| `ambiguous` | 同名の住所がある（`reason: "address"`）、または町域内で番号が分かれる（`"condition"`） | `null` |
+| `ambiguous` | 同名の住所（`reason: "address"`）、町域内の条件（`"condition"`）、または同一住所・宛名の複数登録（`"office"`）で番号が分かれる | `null` |
 | `notFound` | 空欄、または町名まで一致する候補がない | `null` |
-| `unresolved` | 入力の一部が未解釈（`"unparsed"`）、対応する番号を確認できない候補がある（`"unmatched"`）、または条件を判定できない（`"condition"`） | `null` |
+| `unresolved` | 入力の一部が未解釈（`"unparsed"`）、対応する番号を確認できない候補がある（`"unmatched"`）、条件を判定できない（`"condition"`）、または指定した事業所名と住所が一致しない（`"office"`） | `null` |
 
-`codes` は重複を除いた候補番号、`candidates` は住所・番号・日本郵便の括弧内の条件（条件なしは空文字）の一覧です。未解決のときは候補が1件でも自動入力を避けてください。`PostalCodeResult` と `PostalCandidate` を型として読み込めます。
+`codes` は重複を除いた候補番号、`candidates` は住所・番号・日本郵便の括弧内の条件（条件なしは空文字）の一覧です。未解決のときは候補が1件でも自動入力を避けてください。`ReverseOptions`、`PostalCodeResult`、`PostalCandidate` を型として読み込めます。
 
 - 「島田市牧之原254番地」は `4280049`、除外範囲の「島田市牧之原255番地」は `4270108` です。「島田市牧之原255」のように単位が不明なら判定を保留します。
 - 数字で明示した丁目・番地の一部の範囲、列挙、除外条件に対応します。住所の実在や番地の有効性の検証は行いません。「以下に掲載がない場合」の番号で未知の町名を補いません。
-- 事業所個別番号やビルの階別番号には未対応です。建物名などを解釈できない場合は番号を確定しません。
 - `yubin/reverse` はサジェストと全国辞書を共有し、日本郵便の表記を補う索引と都道府県別の番号・条件を使います。初回に索引を同期展開し、番号・条件は必要な都道府県から順に展開します。
+
+### ビルの階別番号と事業所個別番号
+
+```ts
+import { getPostalCode, resolvePostalCode } from "yubin/reverse";
+
+getPostalCode("仙台市青葉区中央アエル1階");  // "9806101"
+getPostalCode("仙台市青葉区中央アエル２Ｆ"); // "9806102"
+getPostalCode("仙台市青葉区中央アエル地階"); // "9806190"
+getPostalCode("仙台市青葉区中央アエル");     // null
+
+const address = "札幌市中央区北1条西2丁目";
+getPostalCode(address);                              // "0600001"
+getPostalCode(address, { companyName: "札幌市役所" }); // "0608611"
+getPostalCode("札幌市中央区北1条西2丁目 札幌市役所");  // "0608611"
+
+const result = resolvePostalCode("札幌市中央区南三条西11丁目 札幌市中央区役所");
+// result.status は "ambiguous"、候補は "0608612" と "0608766"
+```
+
+- 階別番号は、日本郵便に登録された町域・ビル名に続けて階を指定します。`3階`、`３Ｆ`、`（３階）` などを照合します。地階や「階層不明」を明示した場合は対応する番号を調べます。階の省略や部屋番号から階数を推定することはありません。
+- 事業所個別番号は、市区町村から始まる登録住所と正式な宛名の両方が一致した場合に候補になります。都道府県は省略できます。私書箱番号やビル名が住所に登録されている場合は、それらも入力してください。事業所名内の空白は無視し、法人格や支店名は照合に使います。
+- 住所と宛名をまとめる場合は、最初の空白が区切りです。別々の欄から受け取る場合は `companyName` を指定できます。指定した事業所が見つからない場合は標準番号で補わず、`getPostalCode` は `null` を返します。
+- `candidates` の各候補には、標準番号なら `source: "ken_all"`、事業所なら `source: "jigyosyo"` と登録名の `companyName` が入ります。
 
 ### 地域によって異なる住所の表記
 
@@ -255,7 +278,7 @@ pnpm build:address
 
 町字マスターの取得先は2026年12月時点の形式です。[デジタル庁のシステム更改](https://www.digital.go.jp/policies/base_registry_address/csv-format-change)後は旧形式の更新が止まるため、継続して最新版を使うには取得先と列定義の見直しが必要です。
 
-中間データと日本郵便の標準CSVから辞書を作る場合は、続けて `pnpm build:address-index` を実行します。`src/__generated__/` に `address.bin`、`suggest.ts`、`reverse.ts` が生成されます。
+中間データと日本郵便の標準・事業所CSVから辞書を作る場合は、続けて `pnpm build:address-index` を実行します。`src/__generated__/` に `address.bin`、`suggest.ts`、`reverse.ts`、`offices.ts` が生成されます。
 
 ### 順引き・サジェスト・逆引き用データの取得と検証
 

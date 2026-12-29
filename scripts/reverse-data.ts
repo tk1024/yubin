@@ -47,7 +47,9 @@ export async function reverseData(
       (row.town.endsWith("一円") && row.town !== "一円")
     )
       continue;
-    const open = row.town.indexOf("（");
+    // 「名駅ミッドランドスクエア（高層棟）（１階）」の棟名は照合に必要。
+    const floor = /（(?:[０-９0-9]+階|地階・階層不明)）$/.exec(row.town);
+    const open = floor?.index ?? row.town.indexOf("（");
     const town = open < 0 ? row.town : row.town.slice(0, open);
     if (!town || (open >= 0 && !row.town.endsWith("）")))
       throw new Error(`Invalid postal town: ${row.town}`);
