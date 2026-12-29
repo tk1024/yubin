@@ -46,6 +46,13 @@ export class RegionalNames {
     add: (alias: string, rows: Rule[]) => void,
   ) {
     const address = region + town;
+    // ビルの英字だけは半角の表記でも検索できるようにする。
+    if (rules.some(([, condition]) => condition === "地階・階層不明")) {
+      const ascii = town.replace(/[Ａ-Ｚａ-ｚ]/g, (c) =>
+        String.fromCharCode(c.charCodeAt(0) - 0xfee0),
+      );
+      if (ascii !== town) add(ascii, rules);
+    }
     const parents = [town];
     for (const marker of ["大字", "字"]) {
       const alias = marker + town;
