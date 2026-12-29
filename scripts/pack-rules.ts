@@ -67,7 +67,11 @@ export function packRules(
     bytes.set(numbers, 4);
     bytes.set(strings, 4 + numbers.length);
     const packed = deflateSync(bytes);
-    const restored = decodeRules(packed, national, supplement);
+    const restored = decodeRules(
+      packed,
+      (id) => national[id],
+      (id) => supplement[id],
+    );
     deepStrictEqual([...restored], [...block]);
     chunks[prefecture] = packed;
   }

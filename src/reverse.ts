@@ -53,8 +53,8 @@ function findRules(prefecture: string, address: string) {
     if (!bytes) return;
     block = decodeRules(
       bytes,
-      nationalIndex.getDictionary().addresses,
-      supplementIndex()?.getDictionary().addresses ?? [],
+      nationalIndex.getDictionary().addressAt,
+      supplementIndex()?.getDictionary().addressAt,
     );
     cache.set(prefecture, block);
   }

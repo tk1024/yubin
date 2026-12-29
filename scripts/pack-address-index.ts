@@ -75,9 +75,21 @@ export function packAddressIndex({
     for (let i = 0; i < addresses.length; i++)
       columns[j * addresses.length + i] = lengths[i * fields.length + j];
   }
+  // 階層の区切りだけが異なる同一表示住所は、検索時の重複判定に同じIDを使う。
+  const first = new Map<string, number>();
+  const duplicates: number[] = [];
+  addresses.forEach((address, id) => {
+    const previous = first.get(address);
+    if (previous === undefined) first.set(address, id);
+    else {
+      writeVarint(duplicates, id);
+      writeVarint(duplicates, previous);
+    }
+  });
   const bytes = zipSync(
     {
       lengths: columns,
+      ...(duplicates.length ? { duplicates: Uint8Array.from(duplicates) } : {}),
       ...packAddresses(addresses),
       ...packPostings(postings, lengths),
     },
@@ -85,7 +97,10 @@ export function packAddressIndex({
   );
   // 表示住所から全キーを復元できることを配布前に検証する。
   const decoded = decodeAddressIndex(bytes);
-  deepStrictEqual(decoded.addresses, addresses);
+  addresses.forEach((address, id) => {
+    strictEqual(decoded.addressAt(id), address);
+    strictEqual(decoded.displayId(id), first.get(address));
+  });
   deepStrictEqual(decoded.lengths, lengths);
   deepStrictEqual(decoded.postings, postings);
   keys.forEach((key, i) => {

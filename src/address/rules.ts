@@ -9,11 +9,11 @@ function signed(value: number) {
   return (value >>> 1) ^ -(value & 1);
 }
 
-// 都道府県単位で展開する。全国・補助の住所は既に住所解析で読み込まれている。
+// 都道府県単位で展開する。全国・補助索引から参照する住所だけを復元する。
 export function decodeRules(
   packed: Uint8Array,
-  national: string[],
-  supplement: string[],
+  national: (id: number) => string,
+  supplement?: (id: number) => string,
 ) {
   const bytes = inflateSync(packed);
   const start = new DataView(
@@ -36,7 +36,7 @@ export function decodeRules(
     decoder.decode(bytes.subarray(start)),
   );
 
-  const addresses = [national, supplement, exceptions];
+  const addresses = [national, supplement, (id: number) => exceptions[id]];
   const ids = [0, 0, 0];
   const result = new Map<string, PostalRule[]>();
   let code = 0,
@@ -44,7 +44,8 @@ export function decodeRules(
   for (let i = 0; i < sources.length; i++) {
     const source = sources[i];
     ids[source] += signed(deltas[i]);
-    const address = addresses[source][ids[source]];
+    const address = addresses[source]?.(ids[source]);
+    if (address === undefined) throw new Error("Invalid address reference");
     const key = source === 2 ? address : normalizeAddressInput(address);
     const rules: PostalRule[] = [];
     for (let j = 0; j < counts[i]; j++, row++) {

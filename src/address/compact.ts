@@ -70,6 +70,7 @@ function decodePostings(
 export function decodeAddressIndex(bytes: Uint8Array) {
   const {
     lengths: columns,
+    duplicates,
     prefixes,
     alphabet,
     suffixes,
@@ -86,10 +87,11 @@ export function decodeAddressIndex(bytes: Uint8Array) {
   const postings = decodePostings(counts, parents, deltas, lengths);
   const shared = readVarints(prefixes);
   const text = decodeSuffixes(alphabet, suffixes);
-  const addresses: string[] = [];
+  const starts = new Uint32Array(n + 1);
+  const common = new Uint16Array(n);
+  const owner = new Uint32Array(n);
   const last = new Uint8Array(n);
-  let previous = "",
-    pos = 0;
+  let previousSize = 0;
   for (let i = 0; i < n; i++) {
     let size = 0;
     for (let j = 0; j < fields.length; j++) {
@@ -98,19 +100,44 @@ export function decodeAddressIndex(bytes: Uint8Array) {
       if (n) last[i] = n;
     }
     const prefix = shared();
-    const end = pos + size - prefix;
-    previous = previous.slice(0, prefix) + text.slice(pos, end);
-    addresses.push(previous);
-    pos = end;
+    if (prefix > previousSize || prefix > size)
+      throw new Error("Invalid address prefix");
+    common[i] = prefix;
+    starts[i + 1] = starts[i] + size - prefix;
+    previousSize = size;
+    // 共通部分の末尾を実際に保存している行へ直接飛ぶ。参照ごとに共通長は必ず短くなる。
+    if (prefix) {
+      let row = i - 1;
+      while (common[row] >= prefix) row = owner[row];
+      owner[i] = row;
+    }
   }
-  if (!shared.done() || pos !== text.length)
+  if (!shared.done() || starts[n] !== text.length)
     throw new Error("Invalid address suffix stream");
+
+  // 検索や表示に使う住所だけを、末尾から共通部分へたどって復元する。
+  const cache = new Array<string>(n);
+  function addressAt(id: number) {
+    if (id < 0 || id >= n) throw new Error("Invalid address ID");
+    const cached = cache[id];
+    if (cached !== undefined) return cached;
+    let address = text.slice(starts[id], starts[id + 1]);
+    let row = id;
+    while (common[row]) {
+      const end = common[row];
+      row = owner[row];
+      address =
+        text.slice(starts[row], starts[row] + end - common[row]) + address;
+    }
+    cache[id] = address;
+    return address;
+  }
 
   // 各キーの先頭候補から、親の長さと末尾の階層の長さで検索文字列を復元する。
   function keyAt(i: number) {
     const word = postings[postings[i]];
     const id = word >>> 8;
-    const key = addresses[id].slice(-((word & 255) + last[id]));
+    const key = addressAt(id).slice(-((word & 255) + last[id]));
     // 数字を含まないキーでは数字幅・数字間ハイフンの置換を省く。
     return /[0-9０-９]/.test(key) ? normalizeAddressInput(key) : key.trim();
   }
@@ -126,5 +153,13 @@ export function decodeAddressIndex(bytes: Uint8Array) {
     }
     return [lo, lo === size ? undefined : keyAt(lo)];
   });
-  return { addresses, lengths, postings, keyAt, search };
+  const aliases = new Map<number, number>();
+  if (duplicates) {
+    const read = readVarints(duplicates);
+    while (!read.done()) aliases.set(read(), read());
+  }
+  function displayId(id: number) {
+    return aliases.get(id) ?? id;
+  }
+  return { addressAt, displayId, lengths, postings, keyAt, search };
 }

@@ -34,8 +34,8 @@ it("案内行を除外し、同じ町域の条件と同じ郵便番号の別町�
   const { chunks, extra } = await reverseData(dir, national);
   const decoded = decodeRules(
     chunks.県,
-    national.payload.addresses,
-    extra?.payload.addresses ?? [],
+    (id) => national.payload.addresses[id],
+    extra ? (id) => extra.payload.addresses[id] : undefined,
   );
   expect([...decoded]).toEqual([
     [
@@ -74,5 +74,11 @@ it("全国・補助・索引外の表記を混在させても、番号の先頭�
     ["県甲市東町", [["0000002", "その他"]]],
   ]);
   const chunks = packRules(new Map([["県", rules]]), national, supplement);
-  expect([...decodeRules(chunks.県, national, supplement)]).toEqual([...rules]);
+  expect([
+    ...decodeRules(
+      chunks.県,
+      (id) => national[id],
+      (id) => supplement[id],
+    ),
+  ]).toEqual([...rules]);
 });
