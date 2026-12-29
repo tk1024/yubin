@@ -16,6 +16,8 @@ yubin プロジェクトは、日本郵便株式会社の[郵便番号データ]
 
 出典はデジタル庁の[全国 町字マスター](https://dataset.address-br.digital.go.jp/datasets/b80e77a0e2d24e5692be4af885eb3de7/about)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)、[ABR 利用規約](https://www.digital.go.jp/policies/base_registry_address_tos)）です。yubin プロジェクトが廃止行を除き、都道府県から町名までの住所を抽出・集約して、検索キーを正規化し、圧縮しました。
 
+リポジトリの `snapshots/towns.jsonl.br` も同じ全国町字マスターを yubin プロジェクトが加工したものです。住所の階層と逆引きに使う小字・通り名を抽出し、重複を除いて圧縮しています。配布元と対象版は `snapshots/towns.json` に記録しています。
+
 辞書を含むアプリなどを再配布する際は、提供元と出典、ライセンスへのリンク、加工内容を記載してください。さらに変更を加えた場合は、その旨も明記してください。
 
 ## 開発用の住所データ

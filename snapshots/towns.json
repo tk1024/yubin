@@ -1,0 +1,9 @@
+{
+  "url": "https://data.address-br.digital.go.jp/mt_town/mt_town_all.csv.zip",
+  "lastModified": "2026-12-24T15:40:48.000Z",
+  "zipSha256": "8e851fd4965d0da911323d74da6175b5a221e060fbabb38fa3c1207d34e234f9",
+  "csvSha256": "8b5014bc86480ada66a4cb8cb4605f130670dc2938ba75f8c01d3d337a2005b6",
+  "rows": 726966,
+  "records": 392363,
+  "sha256": "c2222ded0c13046542532ee938c6c9f7bfc0ead9660678febf668d8dd127a7b3"
+}

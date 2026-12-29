@@ -2,10 +2,23 @@ import type { PostalRule as Rule } from "../src/address/condition";
 import { normalizeAddressInput as normalize } from "../src/normalize";
 import { gridAliases, joAlias } from "./hokkaido";
 
-type Town = Record<
+export type Town = Record<
   "prefecture" | "county" | "city" | "ward" | "town",
   string
 > & { koaza?: string; kyotoStreet?: string };
+
+// 中間データと元CSVからの生成で、別表記に必要な列の絞り込みを共有する。
+export function regionalDetails(row: Town) {
+  const kyotoStreet = row.town && row.city === "京都市" && row.kyotoStreet;
+  if (kyotoStreet) return { kyotoStreet, koaza: "" };
+  const child = row.koaza;
+  const keep =
+    row.town &&
+    child &&
+    (child.startsWith("字") ||
+      (row.city === "金沢市" && /^[ァ-ヶ]$/.test(child)));
+  return { kyotoStreet: "", koaza: keep ? child : "" };
+}
 
 // 逆引きだけで使う表記。元の町名、サジェストの表示名は変更しない。
 export class RegionalNames {
@@ -14,24 +27,16 @@ export class RegionalNames {
 
   async *collect(rows: AsyncIterable<Town>) {
     for await (const row of rows) {
-      const street = row.city === "京都市" && row.kyotoStreet;
-      const child = row.koaza;
-      if (
-        row.town &&
-        (street ||
-          child?.startsWith("字") ||
-          (row.city === "金沢市" && child && /^[ァ-ヶ]$/.test(child)))
-      ) {
+      const { koaza, kyotoStreet } = regionalDetails(row);
+      const value = kyotoStreet || koaza;
+      if (value) {
         const address = normalize(
           row.prefecture + row.county + row.city + row.ward + row.town,
         );
-        const map = street ? this.streets : this.children;
-        const value = street || child;
-        if (value) {
-          const names = map.get(address) ?? new Set<string>();
-          names.add(normalize(value));
-          map.set(address, names);
-        }
+        const map = kyotoStreet ? this.streets : this.children;
+        const names = map.get(address) ?? new Set<string>();
+        names.add(normalize(value));
+        map.set(address, names);
       }
       yield row;
     }

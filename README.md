@@ -255,6 +255,26 @@ type Address = KenAllAddress | JigyosyoAddress;
 
 出典とデータごとの利用条件は [DATA-LICENSES.md](./DATA-LICENSES.md) に記載しています。
 
+### 全国町字マスターの更新
+
+通常のビルドでは、Git に保存した `snapshots/towns.jsonl.br` を使います。海外の GitHub Actions から公式 ZIP を取得すると地域制限で失敗するため、町字データの更新を日本郵便の日次更新から分けています。
+
+`pnpm check:towns` はデジタル庁の[公開カタログ](https://dataset.address-br.digital.go.jp/api/feed/dcat-us/1.1.json)の説明欄にある最終更新日と、保存した ZIP の `Last-Modified` を比較します。GitHub Actions でも毎日 9:53 JST に確認し、新しい版ごとに一度だけ Issue を作成します。配布 URL や日付を特定できない場合はチェックが失敗します。
+
+更新時は、公式 ZIP を取得できる国内の環境で依存関係をインストールし、次のコマンドを実行します。
+
+```bash
+pnpm update:towns
+pnpm download:data
+pnpm build:data
+pnpm test
+git diff -- snapshots/towns.json
+```
+
+`update:towns` は公式 ZIP を検証し、廃止行を除き、都道府県・郡・市区町村・区・町名・逆引き用の小字・京都の通り名をこの順に配列にします。重複を初出順にまとめ、1行1配列の JSON を Brotli で圧縮します。元の ZIP と CSV は保存対象にしません。
+
+`snapshots/towns.json` に取得 URL、配布元の更新日時、ZIP・CSV・圧縮データの SHA-256、CSV の行数と圧縮前のレコード数を記録します。更新時はこのファイルと `towns.jsonl.br` を一緒に PR に含めてください。同じ版が配布されている間は再生成して `git diff --exit-code -- snapshots/` で照合できます。公式 ZIP の差し替え後は元ファイルを保管していないため、過去の版を公式サイトから再取得できるとは限りません。
+
 ### 開発用の住所データ
 
 町字IDと郵便番号の対応を検証する中間データの生成には、日本郵便の2ファイルとデジタル庁の全国町字マスター、町字・郵便番号変換表を使います。依存関係をインストールしてから次の順で実行してください。
@@ -289,13 +309,13 @@ pnpm build:data
 pnpm typecheck && pnpm test && pnpm build
 ```
 
-`download:data` は日本郵便の2ファイルと全国町字マスターを取得し、HTTP応答、ZIP、文字コード、CSVの形式と最低件数を検証します。
-`build:data` は、順引き・サジェスト・逆引きの辞書を生成し、日本郵便の2ファイルのSHA-256と収録件数を `postal-data.json` に記録します。
+`download:data` は日本郵便の2ファイルを取得し、HTTP応答、ZIP、文字コード、CSVの形式と最低件数を検証します。
+`build:data` は、町字の圧縮データの SHA-256 とレコード数を検証し、順引き・サジェスト・逆引きの辞書を生成し、日本郵便の2ファイルのSHA-256と収録件数を `postal-data.json` に記録します。
 このファイルはnpmパッケージにも同梱されるため、収録データを確認できます。
 
 日次更新は `.github/workflows/release.yml` に集約しています。毎日9:23 JSTに以下を実行します。
 
-1. 日本郵便の2ファイルとデジタル庁の全国町字マスターを取得し、データを検証します。
+1. 日本郵便の2ファイルを取得し、Git に保存した町字データと合わせて検証します。
 2. npmの最新公開版に同梱された `postal-data.json` と比較します。旧版にこのファイルがない場合は、初回更新として扱います。
 3. データに変更があればパッチ版を選び、lint・型チェック・テスト・ビルドを実行します。
 4. 検証後にバージョンと取得記録をmainへコミットし、npmに公開してGitHub Releaseを作成します。
