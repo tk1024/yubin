@@ -48,6 +48,30 @@ async function* abrRows<K extends string>(
   }
 }
 
+export async function* readTowns(dir: string) {
+  for await (const { row, location } of abrRows(dir, master, townColumns)) {
+    if (row.ablt_date) continue;
+    if (!/^\d{6}$/.test(row.lg_code) || !/^\d{7}$/.test(row.machiaza_id))
+      throw new Error(`${location}: invalid code`);
+    const street = row.koaza_aka_code === "2";
+    yield {
+      source: "town",
+      lgCode: row.lg_code,
+      machiazaId: row.machiaza_id,
+      prefecture: row.pref,
+      county: row.county,
+      city: row.city,
+      ward: row.ward,
+      town: row.oaza_cho,
+      chome: row.chome,
+      koaza: street ? "" : row.koaza,
+      kyotoStreet: street ? row.koaza : "",
+      district: row.machiaza_dist,
+      residentialFlag: row.rsdt_addr_flg,
+    };
+  }
+}
+
 async function* records(dir: string) {
   const standard = new Set<string>();
   for (const row of readKenAll(dir)) {
@@ -88,30 +112,11 @@ async function* records(dir: string) {
 
   // 同じIDの住居表示実施・未実施の行を両方残す。
   const matched = new Set<string>();
-  for await (const { row, location } of abrRows(dir, master, townColumns)) {
-    if (row.ablt_date) continue;
-    if (!/^\d{6}$/.test(row.lg_code) || !/^\d{7}$/.test(row.machiaza_id))
-      throw new Error(`${location}: invalid code`);
-    const key = row.lg_code + row.machiaza_id;
+  for await (const town of readTowns(dir)) {
+    const key = town.lgCode + town.machiazaId;
     const codes = links.get(key);
     if (codes) matched.add(key);
-    const street = row.koaza_aka_code === "2";
-    yield {
-      source: "town",
-      lgCode: row.lg_code,
-      machiazaId: row.machiaza_id,
-      prefecture: row.pref,
-      county: row.county,
-      city: row.city,
-      ward: row.ward,
-      town: row.oaza_cho,
-      chome: row.chome,
-      koaza: street ? "" : row.koaza,
-      kyotoStreet: street ? row.koaza : "",
-      district: row.machiaza_dist,
-      residentialFlag: row.rsdt_addr_flg,
-      postalCodes: codes ?? [],
-    };
+    yield { ...town, postalCodes: codes ?? [] };
   }
   for (const [key, codes] of links) {
     if (!matched.has(key))

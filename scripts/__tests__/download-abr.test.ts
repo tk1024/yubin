@@ -1,10 +1,11 @@
+import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { linkColumns, townColumns } from "../abr-columns";
-import { downloadAbr } from "../download-abr";
+import { downloadAbr, townUrl } from "../download-abr";
 
 const master = "mt_town_all.csv";
 const postal = "abr_post_code.csv";
@@ -57,7 +58,33 @@ it("saves both CSVs with or without a trailing newline", async () => {
     .fn()
     .mockResolvedValueOnce(archive(master, townData))
     .mockResolvedValueOnce(archive(postal, linkData));
-  await downloadAbr(dir, fetchZip);
+  const source = await downloadAbr(dir, fetchZip);
+  expect(source).toMatchObject({
+    lastModified: null,
+    csvSha256: createHash("sha256").update(townData).digest("hex"),
+  });
   expect(await readFile(join(dir, master), "utf8")).toBe(townData);
   expect(await readFile(join(dir, postal), "utf8")).toBe(linkData);
+});
+
+it("町字マスターだけを取得し、配布元の更新日時と元ファイルのハッシュを返す", async () => {
+  const dir = await testDir();
+  const data = `${header}\n${rows}`;
+  await writeFile(join(dir, postal), "previous");
+  const response = archive(master, data);
+  response.headers.set("Last-Modified", "Thu, 24 Dec 2026 15:40:48 GMT");
+  const zip = new Uint8Array(await response.clone().arrayBuffer());
+  const fetchZip = vi.fn().mockResolvedValueOnce(response);
+  const source = await downloadAbr(dir, fetchZip, true);
+  expect(source).toEqual({
+    url: townUrl,
+    lastModified: "2026-12-24T15:40:48.000Z",
+    zipSha256: createHash("sha256").update(zip).digest("hex"),
+    csvSha256: createHash("sha256").update(data).digest("hex"),
+    rows: 500_000,
+  });
+  expect(fetchZip).toHaveBeenCalledWith(townUrl, expect.anything());
+  expect(fetchZip).toHaveBeenCalledTimes(1);
+  expect(await readFile(join(dir, master), "utf8")).toBe(data);
+  expect(await readFile(join(dir, postal), "utf8")).toBe("previous");
 });

@@ -2,7 +2,9 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { createAddressSearch } from "../../src/address/search";
 import { buildAddressData } from "../address-data";
+import { buildAddressIndex, buildSuggestIndex } from "../build-address-index";
 
 let dir: string;
 const townHeader =
@@ -135,4 +137,25 @@ it.each([
   await expect(
     buildAddressData(dir, join(dir, "addresses.jsonl")),
   ).rejects.toThrow(/mt_town_all.csv:2/);
+});
+
+it("町字マスター単体から統合データと同じサジェスト辞書を生成する", async () => {
+  const file = join(dir, "addresses.jsonl");
+  await buildAddressData(dir, file);
+  await rm(join(dir, "abr_post_code.csv"));
+  const bytes = await buildSuggestIndex(dir);
+  expect(bytes).toEqual(await buildAddressIndex(file));
+  let loads = 0;
+  const { suggest: search } = createAddressSearch(() => {
+    loads++;
+    return bytes;
+  });
+  expect(search("　").items).toEqual([]);
+  expect(() => search("亀屋町", { limit: 0 })).toThrow(RangeError);
+  expect(loads).toBe(0);
+  expect(search("亀屋町").items.map((item) => item.address)).toEqual([
+    "京都府京都市中京区亀屋町",
+  ]);
+  expect(search("京都市中京区").items[0].level).toBe("ward");
+  expect(loads).toBe(1);
 });

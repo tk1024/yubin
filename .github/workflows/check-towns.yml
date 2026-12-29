@@ -1,0 +1,46 @@
+name: Check town master
+on:
+  schedule:
+    - cron: "53 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: check-town-master
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.catalog.outputs.updated }}
+      latest: ${{ steps.catalog.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - id: catalog
+        run: node --experimental-strip-types scripts/check-town-update.ts --github-output
+
+  notify:
+    needs: check
+    if: needs.check.outputs.updated == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LATEST: ${{ needs.check.outputs.latest }}
+    steps:
+      - name: Open one issue per data version
+        run: |
+          title="全国町字マスターの更新 ($LATEST)"
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" --jq '.[] | select(.pull_request == null) | .title')
+          if grep -Fxq "$title" <<< "$existing"; then exit 0; fi
+          gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$BODY"
+        env:
+          BODY: デジタル庁の全国町字マスターが更新されました。国内の環境で `pnpm update:towns` を実行し、README の手順に従って `snapshots/` の変更を確認してください。

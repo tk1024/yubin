@@ -1,7 +1,8 @@
 import { inflateSync } from "fflate";
 import { chunks } from "./__generated__/chunks";
+import { base64ToBytes } from "./base64";
 import { normalizePostalCode } from "./normalize";
-import { base64ToBytes, parseChunk } from "./parse-chunk";
+import { parseChunk } from "./parse-chunk";
 import type { Address } from "./types";
 
 const cache = new Map<string, Map<string, Address> | null>();
