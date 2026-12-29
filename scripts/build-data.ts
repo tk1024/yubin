@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createOfficeTable } from "../src/address/office-table";
 import type { Address } from "../src/types";
+import { compressChunks, withCompression } from "./compress-data";
 import { officeData } from "./office-data";
 import { packPostalChunks } from "./pack-postal-chunk";
 import { readJigyosyo, readKenAll } from "./postal-rows";
@@ -19,7 +20,7 @@ const ROOT = join(__dirname, "..");
 const RAW_DIR = join(ROOT, "raw");
 const GENERATED_DIR = join(ROOT, "src", "__generated__");
 
-function main() {
+async function main() {
   mkdirSync(GENERATED_DIR, { recursive: true });
 
   // 順引きでは標準の先頭行を採用し、事業所の番号を優先する。
@@ -35,8 +36,14 @@ function main() {
   const offices = officeData(RAW_DIR);
   const table = createOfficeTable((key) => offices[Number(key)]);
   const chunks = packPostalChunks(merged.values(), table.lookup);
-  writeDictionary(GENERATED_DIR, "offices", packChunks(offices));
-  const bytes = packChunks(chunks);
+  const [packedOffices, packedChunks] = await withCompression((compress) =>
+    Promise.all([
+      compressChunks(offices, compress),
+      compressChunks(chunks, compress),
+    ]),
+  );
+  writeDictionary(GENERATED_DIR, "offices", packChunks(packedOffices));
+  const bytes = packChunks(packedChunks);
   writeDictionary(GENERATED_DIR, "chunks", bytes);
 
   // Stable metadata can be compared even though generated chunks are ignored.
