@@ -3,7 +3,7 @@
  *
  * raw/utf_ken_all.csv と raw/JIGYOSYO.CSV を読み込み、
  * 郵便番号の上位3桁ごとに CSV を作成、deflate 圧縮し、
- * base64 エンコードして src/__generated__/chunks.cjs に出力する。
+ * 索引と連結して src/__generated__/chunks.bin に出力する。
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { deflateSync } from "fflate";
 import type { Address } from "../src/types";
 import { readJigyosyo, readKenAll } from "./postal-rows";
-import { writeDictionary } from "./write-dictionary";
+import { packChunks, writeDictionary } from "./write-dictionary";
 
 const ROOT = join(__dirname, "..");
 const RAW_DIR = join(ROOT, "raw");
@@ -66,7 +66,7 @@ function main() {
   }
   console.log(`Total merged entries: ${merged.size}`);
 
-  // 上位3桁でグルーピング → CSV → deflate → base64
+  // 上位3桁でグルーピング → CSV → deflate
   const csvChunks = new Map<string, string[]>();
   for (const [code, entry] of merged) {
     const prefix = code.slice(0, 3);
@@ -78,7 +78,7 @@ function main() {
     rows.push(toCsvRow(entry));
   }
 
-  const chunks: Record<string, string> = {};
+  const chunks: Record<string, Uint8Array> = {};
   let totalCsvBytes = 0;
   let totalCompressedBytes = 0;
 
@@ -86,14 +86,13 @@ function main() {
     const csv = rows.join("\n");
     const csvBytes = new TextEncoder().encode(csv);
     const compressed = deflateSync(csvBytes);
-    const base64 = Buffer.from(compressed).toString("base64");
 
     totalCsvBytes += csvBytes.length;
     totalCompressedBytes += compressed.length;
-    chunks[prefix] = base64;
+    chunks[prefix] = compressed;
   }
 
-  writeDictionary(GENERATED_DIR, "chunks", { chunks });
+  writeDictionary(GENERATED_DIR, "chunks", packChunks(chunks));
 
   // Stable metadata can be compared even though generated chunks are ignored.
   const sources = ["utf_ken_all.csv", "JIGYOSYO.CSV"].map((file) => ({

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { zipSync } from "fflate";
 import { frontCoded } from "../src/address/front-coded";
@@ -8,7 +8,7 @@ import { officeData } from "./office-data";
 import { RegionalNames } from "./regional";
 import { reverseData } from "./reverse-data";
 import { readTownSnapshot } from "./town-snapshot";
-import { writeDictionary } from "./write-dictionary";
+import { packChunks, writeDictionary } from "./write-dictionary";
 
 export async function buildAddressIndex(file: string) {
   return encode(await corpus(file));
@@ -48,16 +48,13 @@ async function main() {
       : jsonTowns(join(raw, "addresses.jsonl"));
   const national = await buildCorpus(regional.collect(rows));
   const { chunks, extra } = await reverseData(raw, national, regional);
-  const supplement = extra ? Buffer.from(encode(extra)).toString("base64") : "";
+  if (extra) chunks.supplement = encode(extra);
   const bytes = encode(national);
   const offices = officeData(raw);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "address.bin"), bytes);
-  writeDictionary(dir, "suggest", {
-    dictionary: Buffer.from(bytes).toString("base64"),
-  });
-  writeDictionary(dir, "reverse", { supplement, chunks });
-  writeDictionary(dir, "offices", { offices });
+  writeDictionary(dir, "address", bytes);
+  writeDictionary(dir, "reverse", packChunks(chunks));
+  writeDictionary(dir, "offices", packChunks(offices));
   console.log(
     "address.bin",
     bytes.length,

@@ -103,11 +103,9 @@ export async function reverseData(
       }
     });
   }
-  const chunks: Record<string, string> = {};
+  const chunks: Record<string, Uint8Array> = {};
   for (const [prefecture, block] of blocks) {
-    chunks[prefecture] = Buffer.from(
-      deflateSync(strToU8(JSON.stringify([...block]))),
-    ).toString("base64");
+    chunks[prefecture] = deflateSync(strToU8(JSON.stringify([...block])));
   }
   return { chunks, extra: extras.length ? await buildCorpus(extras) : null };
 }

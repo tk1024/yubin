@@ -30,9 +30,7 @@ it("案内行を除外し、同じ町域の条件と同じ郵便番号の別町�
     { prefecture: "県", county: "", city: "浜市", ward: "南区", town: "港町" },
   ]);
   const { chunks, extra } = await reverseData(dir, national);
-  expect(
-    JSON.parse(strFromU8(inflateSync(Buffer.from(chunks.県, "base64")))),
-  ).toEqual([
+  expect(JSON.parse(strFromU8(inflateSync(chunks.県)))).toEqual([
     [
       "県浜市南区港町",
       [

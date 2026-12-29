@@ -29,10 +29,8 @@ export function officeData(dir: string) {
     rows.push(row);
     groups.set(size, rows);
   }
-  const chunks: Record<number, string> = {};
+  const chunks: Record<number, Uint8Array> = {};
   for (const [size, rows] of groups)
-    chunks[size] = Buffer.from(
-      deflateSync(strToU8(JSON.stringify(rows))),
-    ).toString("base64");
+    chunks[size] = deflateSync(strToU8(JSON.stringify(rows)));
   return chunks;
 }

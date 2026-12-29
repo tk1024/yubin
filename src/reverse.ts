@@ -1,11 +1,11 @@
 import { inflateSync, strFromU8 } from "fflate";
-import { chunks, supplement } from "./__generated__/reverse.cjs";
+import { load } from "./__generated__/reverse.cjs";
 import { matchesNumber, type PostalRule as Rule } from "./address/condition";
 import { floorCondition } from "./address/floor";
 import { type OfficeCandidate, officeCandidates } from "./address/office";
 import { parseAddress } from "./address/parse";
 import { createAddressSearch } from "./address/search";
-import { base64ToBytes } from "./base64";
+import { chunkReader } from "./dictionary";
 import { normalizeAddressInput } from "./normalize";
 
 export type ReverseOptions = { companyName?: string };
@@ -35,18 +35,22 @@ export type PostalCodeResult = {
   | { status: "notFound"; postalCode: null }
 );
 
-const extra = supplement
-  ? createAddressSearch(() => base64ToBytes(supplement))
-  : undefined;
+const reverseChunk = chunkReader(load);
+let extra: ReturnType<typeof createAddressSearch> | null | undefined;
+function supplementIndex() {
+  if (extra === undefined) {
+    const bytes = reverseChunk("supplement");
+    extra = bytes ? createAddressSearch(bytes) : null;
+  }
+  return extra ?? undefined;
+}
 const cache = new Map<string, Map<string, Rule[]>>();
 function findRules(prefecture: string, address: string) {
   let block = cache.get(prefecture);
   if (!block) {
-    const bytes = chunks[prefecture];
+    const bytes = reverseChunk(prefecture);
     if (!bytes) return;
-    block = new Map<string, Rule[]>(
-      JSON.parse(strFromU8(inflateSync(base64ToBytes(bytes)))),
-    );
+    block = new Map<string, Rule[]>(JSON.parse(strFromU8(inflateSync(bytes))));
     cache.set(prefecture, block);
   }
   return block.get(normalizeAddressInput(address));
@@ -125,7 +129,7 @@ export function resolvePostalCode(
   const text = raw
     .replace(/^(兵庫県)?宝塚市/, "$1宝塚市")
     .replace(/^(宮城県)?塩釜市/, "$1塩竈市");
-  const parsed = parseAddress(text, extra);
+  const parsed = parseAddress(text, supplementIndex());
   const candidates: PostalCandidate[] = [];
   const towns = parsed.candidates.filter((c) => c.level === "town");
   if (!towns.length)
