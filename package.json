@@ -17,6 +17,11 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./lite": {
+      "types": "./dist/lite.d.ts",
+      "import": "./dist/lite.mjs",
+      "require": "./dist/lite.cjs"
+    },
     "./normalize": {
       "types": "./dist/normalize.d.ts",
       "import": "./dist/normalize.mjs",

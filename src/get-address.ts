@@ -1,11 +1,16 @@
 import { load } from "./__generated__/chunks.cjs";
+import { load as loadKana } from "./__generated__/kana.cjs";
 import { officeTable } from "./address/office";
 import { chunkReader } from "./dictionary";
 import { normalizePostalCode } from "./normalize";
 import { createPostalTable } from "./parse-chunk";
 import type { Address } from "./types";
 
-const lookup = createPostalTable(chunkReader(load), officeTable.lookup);
+const lookup = createPostalTable(
+  chunkReader(load),
+  officeTable.lookup,
+  chunkReader(loadKana),
+);
 
 /**
  * 郵便番号から住所情報を取得する。

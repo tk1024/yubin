@@ -3,7 +3,7 @@
  *
  * raw/utf_ken_all.csv と raw/JIGYOSYO.CSV を読み込み、
  * 郵便番号の上位3桁ごとに列単位でデータを整理、deflate 圧縮し、
- * 索引と連結して src/__generated__/chunks.bin に出力する。
+ * 索引と連結して chunks.bin と kana.bin に出力する。
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -35,14 +35,17 @@ async function main() {
 
   const offices = officeData(RAW_DIR);
   const table = createOfficeTable((key) => offices[Number(key)]);
-  const chunks = packPostalChunks(merged.values(), table.lookup);
-  const [packedOffices, packedChunks] = await withCompression((compress) =>
-    Promise.all([
-      compressChunks(offices, compress),
-      compressChunks(chunks, compress),
-    ]),
+  const { chunks, kana } = packPostalChunks(merged.values(), table.lookup);
+  const [packedOffices, packedChunks, packedKana] = await withCompression(
+    (compress) =>
+      Promise.all([
+        compressChunks(offices, compress),
+        compressChunks(chunks, compress),
+        compressChunks(kana, compress),
+      ]),
   );
   writeDictionary(GENERATED_DIR, "offices", packChunks(packedOffices));
+  writeDictionary(GENERATED_DIR, "kana", packChunks(packedKana));
   const bytes = packChunks(packedChunks);
   writeDictionary(GENERATED_DIR, "chunks", bytes);
 

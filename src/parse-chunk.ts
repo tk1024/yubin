@@ -1,15 +1,16 @@
 import { inflateSync } from "fflate";
 import type { OfficeRow } from "./address/office-key";
-import type { Address } from "./types";
+import type { Address, LiteAddress } from "./types";
 import { readVarints } from "./varint";
 
 export type City = [jis: string, prefecture: string, city: string];
-export type CityWithKana = [...City, prefectureKana: string, cityKana: string];
+type Reader = (key: string) => Uint8Array | undefined;
+type OfficeLookup = (size: number, code: string) => OfficeRow;
 export type OldCode = 0 | 1 | string;
 export type PostalText = [
-  cities: (string | CityWithKana)[],
+  cities: (string | City)[],
   oldCodes: OldCode[],
-  towns: string[],
+  towns: (string | number)[],
   officeCities: (string | City)[],
   officeOldCodes: OldCode[],
   postOffices: string[],
@@ -64,13 +65,11 @@ function findCode(codes: Uint16Array, suffix: number) {
 }
 
 // 一つの上3桁に対し下4桁は一意。標準と事業所を別々の昇順で保存する。
-function parseChunk(bytes: Uint8Array, alphabet: string) {
+function parseChunk(bytes: Uint8Array, kana?: () => string) {
   const data = inflateSync(bytes);
   const header = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  const kanaStart = header.getUint32(0, true);
-  const textStart = header.getUint32(4, true);
-  const read = readVarints(data.subarray(8, kanaStart));
-  const kana = readKana(data.subarray(kanaStart, textStart), alphabet);
+  const textStart = header.getUint32(0, true);
+  const read = readVarints(data.subarray(4, textStart));
   const [
     cities,
     oldCodes,
@@ -85,7 +84,11 @@ function parseChunk(bytes: Uint8Array, alphabet: string) {
     codes: suffixes(n, read),
     cityIds: Array.from({ length: n }, read),
     flags: Array.from({ length: n }, read),
-    readings: Array.from({ length: n }, kana),
+    // 読みは自治体ごとに都道府県・市区町村の順、その後に未共通化の町域と事業所が続く。
+    cityKana:
+      kana && Array.from({ length: cities.length }, () => [kana(), kana()]),
+    readings:
+      kana && towns.map((town) => (typeof town === "string" ? kana() : town)),
     cities,
     oldCodes,
     towns,
@@ -96,7 +99,7 @@ function parseChunk(bytes: Uint8Array, alphabet: string) {
     townLengths: Array.from({ length: m }, read),
     nameLengths: Array.from({ length: m }, read),
     codeTypes: Array.from({ length: m }, read),
-    readings: Array.from({ length: m }, kana),
+    readings: kana && Array.from({ length: m }, kana),
     cities: officeCities,
     oldCodes: officeOldCodes,
     postOffices,
@@ -104,29 +107,64 @@ function parseChunk(bytes: Uint8Array, alphabet: string) {
   return { standard, offices };
 }
 
+function unpack(reader: Reader, key: string) {
+  const bytes = reader(key);
+  if (!bytes) throw new Error(`Missing postal data: ${key}`);
+  return inflateSync(bytes);
+}
+
+function metadata<T>(reader: Reader, key: string): T {
+  return JSON.parse(decoder.decode(unpack(reader, key)));
+}
+
 export function createPostalTable(
-  chunk: (key: string) => Uint8Array | undefined,
-  office: (size: number, code: string) => OfficeRow,
+  chunk: Reader,
+  office: OfficeLookup,
+): (code: string) => LiteAddress | null;
+export function createPostalTable(
+  chunk: Reader,
+  office: OfficeLookup,
+  kana: Reader,
+): (code: string) => Address | null;
+export function createPostalTable(
+  chunk: Reader,
+  office: OfficeLookup,
+  kana?: Reader,
 ) {
   const groups = new Map<string, ReturnType<typeof parseChunk> | null>();
-  const cities = new Map<string, Record<string, CityWithKana>>();
-  const cache = new Map<string, Address>();
+  const cities = new Map<string, Record<string, City>>();
+  const cache = new Map<string, LiteAddress>();
   let alphabet: string | undefined;
-  function metadata(key: string) {
-    const bytes = chunk(key);
-    if (!bytes) throw new Error("Missing postal metadata");
-    return JSON.parse(decoder.decode(inflateSync(bytes)));
+  let towns: string[] | undefined;
+  let readings: string[] | undefined;
+  function kanaReader(reader: Reader, key: string) {
+    alphabet ??= metadata<string>(reader, "alphabet");
+    return readKana(unpack(reader, key), alphabet);
+  }
+  function townName(ref: string | number) {
+    if (typeof ref === "string") return ref;
+    towns ??= metadata<string[]>(chunk, "common");
+    return towns[ref];
+  }
+  function townReading(ref: string | number, reader: Reader) {
+    if (typeof ref === "string") return ref;
+    towns ??= metadata<string[]>(chunk, "common");
+    readings ??= Array.from(
+      { length: towns.length },
+      kanaReader(reader, "common"),
+    );
+    return readings[ref];
   }
   function city(jis: string) {
     const key = `c${jis.slice(0, 2)}`;
     let block = cities.get(key);
     if (!block) {
-      block = metadata(key) as Record<string, CityWithKana>;
+      block = metadata<Record<string, City>>(chunk, key);
       cities.set(key, block);
     }
     return block[jis];
   }
-  return (postalCode: string): Address | null => {
+  return (postalCode: string): LiteAddress | null => {
     const cached = cache.get(postalCode);
     if (cached) return cached;
     const prefix = postalCode.slice(0, 3);
@@ -134,8 +172,8 @@ export function createPostalTable(
     if (group === undefined) {
       const bytes = chunk(prefix);
       if (bytes) {
-        alphabet ??= metadata("kana") as string;
-        group = parseChunk(bytes, alphabet);
+        const read = kana && kanaReader(kana, prefix);
+        group = parseChunk(bytes, read);
       } else group = null;
       groups.set(prefix, group);
     }
@@ -143,10 +181,11 @@ export function createPostalTable(
     const suffix = Number(postalCode.slice(3));
     const { standard, offices } = group;
     const i = findCode(standard.codes, suffix);
-    let result: Address;
+    let result: LiteAddress;
     if (i >= 0) {
-      const ref = standard.cities[standard.cityIds[i]];
-      const [jisCode, prefecture, cityName, prefectureKana, cityKana] =
+      const id = standard.cityIds[i];
+      const ref = standard.cities[id];
+      const [jisCode, prefecture, cityName] =
         typeof ref === "string" ? city(ref) : ref;
       const flags = standard.flags[i];
       result = {
@@ -155,11 +194,14 @@ export function createPostalTable(
         oldPostalCode: oldCode(postalCode, standard.oldCodes[i]),
         jisCode,
         prefecture,
-        prefectureKana,
+        ...(standard.cityKana && { prefectureKana: standard.cityKana[id][0] }),
         city: cityName,
-        cityKana,
-        town: standard.towns[i],
-        townKana: standard.readings[i],
+        ...(standard.cityKana && { cityKana: standard.cityKana[id][1] }),
+        town: townName(standard.towns[i]),
+        ...(kana &&
+          standard.readings && {
+            townKana: townReading(standard.readings[i], kana),
+          }),
         multiPostalCode: Boolean(flags & 1),
         koazabanchi: Boolean(flags & 2),
         chome: Boolean(flags & 4),
@@ -183,7 +225,7 @@ export function createPostalTable(
         town: local.slice(cityName.length, end),
         streetAddress: local.slice(end),
         companyName,
-        companyNameKana: offices.readings[j],
+        ...(offices.readings && { companyNameKana: offices.readings[j] }),
         postOffice: offices.postOffices[j],
         codeType: offices.codeTypes[j] === 1 ? 1 : 0,
       };
