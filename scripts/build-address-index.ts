@@ -7,6 +7,7 @@ import { readTowns } from "./address-data";
 import { officeData } from "./office-data";
 import { RegionalNames } from "./regional";
 import { reverseData } from "./reverse-data";
+import { readTownSnapshot } from "./town-snapshot";
 
 export async function buildAddressIndex(file: string) {
   return encode(await corpus(file));
@@ -39,9 +40,11 @@ async function main() {
   const dir = join(__dirname, "../src/__generated__");
   const raw = join(__dirname, "../raw");
   const regional = new RegionalNames();
-  const rows = process.argv.includes("--town-only")
-    ? readTowns(raw)
-    : jsonTowns(join(raw, "addresses.jsonl"));
+  const rows = process.argv.includes("--snapshot")
+    ? readTownSnapshot()
+    : process.argv.includes("--town-only")
+      ? readTowns(raw)
+      : jsonTowns(join(raw, "addresses.jsonl"));
   const national = await buildCorpus(regional.collect(rows));
   const { chunks, extra } = await reverseData(raw, national, regional);
   const supplement = extra ? Buffer.from(encode(extra)).toString("base64") : "";
