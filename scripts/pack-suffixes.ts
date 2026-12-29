@@ -1,6 +1,6 @@
 import { singleByteLimit } from "../src/address/suffixes";
 
-export function packSuffixes(text: string) {
+export function createSuffixEncoder(text: string) {
   // 住所の長さと同じUTF-16符号単位で数え、同じ頻度なら符号順に並べる。
   const frequencies = new Uint32Array(65536);
   const units: number[] = [];
@@ -18,16 +18,26 @@ export function packSuffixes(text: string) {
   });
 
   const limit = singleByteLimit(units.length);
-  const suffixes = new Uint8Array(text.length * 2);
-  let pos = 0;
-  for (let i = 0; i < text.length; i++) {
-    const id = ids[text.charCodeAt(i)];
-    if (id < limit) suffixes[pos++] = id;
-    else {
-      const delta = id - limit;
-      suffixes[pos++] = limit + (delta >>> 8);
-      suffixes[pos++] = delta & 255;
+  function encode(value: string) {
+    const suffixes = new Uint8Array(value.length * 2);
+    let pos = 0;
+    for (let i = 0; i < value.length; i++) {
+      const unit = value.charCodeAt(i);
+      if (!frequencies[unit]) throw new Error("Unknown suffix character");
+      const id = ids[unit];
+      if (id < limit) suffixes[pos++] = id;
+      else {
+        const delta = id - limit;
+        suffixes[pos++] = limit + (delta >>> 8);
+        suffixes[pos++] = delta & 255;
+      }
     }
+    return suffixes.subarray(0, pos);
   }
-  return { alphabet, suffixes: suffixes.subarray(0, pos) };
+  return { alphabet, encode };
+}
+
+export function packSuffixes(text: string) {
+  const { alphabet, encode } = createSuffixEncoder(text);
+  return { alphabet, suffixes: encode(text) };
 }

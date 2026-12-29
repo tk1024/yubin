@@ -1,5 +1,6 @@
 import { inflateSync } from "fflate";
 import { type OfficeRow, officeKey } from "./office-key";
+import { decodeSuffixes } from "./suffixes";
 
 export type OfficeColumns = [
   names: string[],
@@ -9,11 +10,9 @@ export type OfficeColumns = [
   aliases: Record<number, string>,
 ];
 
-const decoder = new TextDecoder("utf-16le");
-
-export function decodeOfficeGroup(bytes: Uint8Array) {
+export function decodeOfficeGroup(bytes: Uint8Array, alphabet: Uint8Array) {
   const [names, prefectures, addresses, codes, aliases]: OfficeColumns =
-    JSON.parse(decoder.decode(inflateSync(bytes)));
+    JSON.parse(decodeSuffixes(alphabet, inflateSync(bytes)));
   for (let i = 1; i < codes.length; i++) codes[i] += codes[i - 1];
 
   // 順引きの1件のために同じ長さの全社名の行や検索索引を作らない。
@@ -61,12 +60,19 @@ export function createOfficeTable(
   chunk: (key: string) => Uint8Array | undefined,
 ) {
   const cache = new Map<number, ReturnType<typeof decodeOfficeGroup>>();
+  let alphabet: Uint8Array | undefined;
   function groupFor(size: number) {
+    if (!size) return;
     let group = cache.get(size);
     if (!group) {
       const bytes = chunk(String(size));
       if (!bytes) return;
-      group = decodeOfficeGroup(bytes);
+      if (!alphabet) {
+        const dict = chunk("0");
+        if (!dict) throw new Error("Missing office alphabet");
+        alphabet = inflateSync(dict);
+      }
+      group = decodeOfficeGroup(bytes, alphabet);
       cache.set(size, group);
     }
     return group;
