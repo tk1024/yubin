@@ -1,7 +1,7 @@
-import { deflateSync, strToU8 } from "fflate";
 import type { PostalRule as Rule } from "../src/address/condition";
 import { normalizeAddressInput } from "../src/normalize";
 import { buildCorpus } from "./address-corpus";
+import { packRules } from "./pack-rules";
 import { readKenAll } from "./postal-rows";
 import { RegionalNames } from "./regional";
 
@@ -103,9 +103,11 @@ export async function reverseData(
       }
     });
   }
-  const chunks: Record<string, Uint8Array> = {};
-  for (const [prefecture, block] of blocks) {
-    chunks[prefecture] = deflateSync(strToU8(JSON.stringify([...block])));
-  }
-  return { chunks, extra: extras.length ? await buildCorpus(extras) : null };
+  const extra = extras.length ? await buildCorpus(extras) : null;
+  const chunks = packRules(
+    blocks,
+    payload.addresses,
+    extra?.payload.addresses ?? [],
+  );
+  return { chunks, extra };
 }

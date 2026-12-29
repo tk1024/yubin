@@ -1,9 +1,10 @@
-import { inflateSync, strFromU8 } from "fflate";
 import { load } from "./__generated__/reverse.cjs";
 import { matchesNumber, type PostalRule as Rule } from "./address/condition";
 import { floorCondition } from "./address/floor";
+import { nationalIndex } from "./address/national";
 import { type OfficeCandidate, officeCandidates } from "./address/office";
 import { parseAddress } from "./address/parse";
+import { decodeRules } from "./address/rules";
 import { createAddressSearch } from "./address/search";
 import { chunkReader } from "./dictionary";
 import { normalizeAddressInput } from "./normalize";
@@ -50,7 +51,11 @@ function findRules(prefecture: string, address: string) {
   if (!block) {
     const bytes = reverseChunk(prefecture);
     if (!bytes) return;
-    block = new Map<string, Rule[]>(JSON.parse(strFromU8(inflateSync(bytes))));
+    block = decodeRules(
+      bytes,
+      nationalIndex.getDictionary().addresses,
+      supplementIndex()?.getDictionary().addresses ?? [],
+    );
     cache.set(prefecture, block);
   }
   return block.get(normalizeAddressInput(address));

@@ -2,7 +2,6 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { buildCorpus, corpus, jsonTowns } from "./address-corpus";
 import { readTowns } from "./address-data";
-import { officeData } from "./office-data";
 import { packAddressIndex } from "./pack-address-index";
 import { RegionalNames } from "./regional";
 import { reverseData } from "./reverse-data";
@@ -30,11 +29,9 @@ async function main() {
   const { chunks, extra } = await reverseData(raw, national, regional);
   if (extra) chunks.supplement = packAddressIndex(extra);
   const bytes = packAddressIndex(national);
-  const offices = officeData(raw);
   mkdirSync(dir, { recursive: true });
   writeDictionary(dir, "address", bytes);
   writeDictionary(dir, "reverse", packChunks(chunks));
-  writeDictionary(dir, "offices", packChunks(offices));
   console.log(
     "address.bin",
     bytes.length,

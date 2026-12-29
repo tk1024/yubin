@@ -8,8 +8,10 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createOfficeTable } from "../src/address/office-table";
 import type { Address } from "../src/types";
-import { packPostalChunk } from "./pack-postal-chunk";
+import { officeData } from "./office-data";
+import { packPostalChunks } from "./pack-postal-chunk";
 import { readJigyosyo, readKenAll } from "./postal-rows";
 import { packChunks, writeDictionary } from "./write-dictionary";
 
@@ -30,18 +32,10 @@ function main() {
   }
   console.log(`Total merged entries: ${merged.size}`);
 
-  const groups = new Map<string, Address[]>();
-  for (const [code, entry] of merged) {
-    const prefix = code.slice(0, 3);
-    const rows = groups.get(prefix) ?? [];
-    rows.push(entry);
-    groups.set(prefix, rows);
-  }
-
-  const chunks: Record<string, Uint8Array> = {};
-  for (const [prefix, rows] of groups) {
-    chunks[prefix] = packPostalChunk(prefix, rows);
-  }
+  const offices = officeData(RAW_DIR);
+  const table = createOfficeTable((key) => offices[Number(key)]);
+  const chunks = packPostalChunks(merged.values(), table.lookup);
+  writeDictionary(GENERATED_DIR, "offices", packChunks(offices));
   const bytes = packChunks(chunks);
   writeDictionary(GENERATED_DIR, "chunks", bytes);
 
@@ -57,7 +51,13 @@ function main() {
     `${JSON.stringify({ sources, entries: merged.size }, null, 2)}\n`,
   );
 
-  console.log("chunks.bin", bytes.length, "bytes", groups.size, "chunks");
+  console.log(
+    "chunks.bin",
+    bytes.length,
+    "bytes",
+    Object.keys(chunks).length,
+    "chunks",
+  );
 }
 
 main();
