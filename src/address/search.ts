@@ -1,8 +1,7 @@
-import { unzipSync } from "fflate";
 import { normalizeAddressInput } from "../normalize";
-import { frontCoded, type Search } from "./front-coded";
+import { decodeAddressIndex, fields } from "./compact";
+import type { Search } from "./front-coded";
 
-const fields = ["prefecture", "county", "city", "ward", "town"] as const;
 export type SuggestLevel = (typeof fields)[number];
 export type SuggestItem = Record<SuggestLevel, string> & {
   address: string;
@@ -31,15 +30,7 @@ export function* matches(search: Search, postings: Uint32Array, q: string) {
 }
 
 function decode(bytes: Uint8Array) {
-  const { keys, labels, postings: packed, lengths } = unzipSync(bytes);
-  const search = frontCoded.decode(keys);
-  const addresses: string[] = JSON.parse(new TextDecoder().decode(labels));
-  const postings = new Uint32Array(
-    packed.buffer,
-    packed.byteOffset,
-    packed.length / 4,
-  );
-  for (let i = 1; i < postings[0]; i++) postings[i] += postings[i - 1];
+  const { search, addresses, lengths, postings } = decodeAddressIndex(bytes);
 
   function item(id: number, exact: boolean): SuggestItem {
     const address = addresses[id];

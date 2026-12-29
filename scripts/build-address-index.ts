@@ -1,40 +1,20 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { zipSync } from "fflate";
-import { frontCoded } from "../src/address/front-coded";
 import { buildCorpus, corpus, jsonTowns } from "./address-corpus";
 import { readTowns } from "./address-data";
 import { officeData } from "./office-data";
+import { packAddressIndex } from "./pack-address-index";
 import { RegionalNames } from "./regional";
 import { reverseData } from "./reverse-data";
 import { readTownSnapshot } from "./town-snapshot";
 import { packChunks, writeDictionary } from "./write-dictionary";
 
 export async function buildAddressIndex(file: string) {
-  return encode(await corpus(file));
+  return packAddressIndex(await corpus(file));
 }
 
 export async function buildSuggestIndex(dir: string) {
-  return encode(await buildCorpus(readTowns(dir)));
-}
-
-function encode({
-  keys,
-  payload,
-  lengths,
-}: Awaited<ReturnType<typeof corpus>>) {
-  // 開始位置を件数に変換してから圧縮する。先頭は検索キー数 + 1。
-  const { postings, addresses } = payload;
-  for (let i = keys.length; i > 0; i--) postings[i] -= postings[i - 1];
-  return zipSync(
-    {
-      keys: frontCoded.encode(keys),
-      postings: new Uint8Array(postings.buffer),
-      labels: new TextEncoder().encode(JSON.stringify(addresses)),
-      lengths,
-    },
-    { mtime: new Date(2000, 0, 1) },
-  );
+  return packAddressIndex(await buildCorpus(readTowns(dir)));
 }
 
 async function main() {
@@ -48,8 +28,8 @@ async function main() {
       : jsonTowns(join(raw, "addresses.jsonl"));
   const national = await buildCorpus(regional.collect(rows));
   const { chunks, extra } = await reverseData(raw, national, regional);
-  if (extra) chunks.supplement = encode(extra);
-  const bytes = encode(national);
+  if (extra) chunks.supplement = packAddressIndex(extra);
+  const bytes = packAddressIndex(national);
   const offices = officeData(raw);
   mkdirSync(dir, { recursive: true });
   writeDictionary(dir, "address", bytes);
