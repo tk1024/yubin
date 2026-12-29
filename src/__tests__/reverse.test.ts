@@ -2,36 +2,13 @@ import { describe, expect, it } from "vitest";
 import { getPostalCode, resolvePostalCode } from "../reverse";
 import { reverseCases } from "./fixtures/address-search";
 
-// 地域固有の表記、番地による番号の分岐、事業所の判定は別のテストで扱う。
-const standardInputs = [
-  "京都市中京区亀屋町",
-  "青森市月見野",
-  "青森市蛍沢",
-  "青森市駒込",
-  "山形市十文字",
-  "名古屋市天白区塩釜口",
-  "島田市牧之原",
-  "島田市牧之原254番地",
-  "島田市牧之原255番地",
-  "島田市牧之原257番地",
-  "函館市赤川",
-  "函館市赤川町",
-  "二戸市浄法寺町下沢",
-  "二戸市浄法寺町下ノ沢",
-  "花巻市十二丁目",
-  "犬上郡多賀町一円",
-  "府中市府中町",
-  "晴海",
-  "中央区晴海",
-  "東京都中央区晴海１－２－３",
-  "渋谷区存在しない町",
-  "",
-];
+const standardCases = reverseCases.filter(
+  (row) => !("source" in row) || row.source !== "jigyosyo",
+);
 
 describe("標準郵便番号の逆引き", () => {
-  it.each(standardInputs)("「%s」の判定と候補番号を返す", (input) => {
-    const expected = reverseCases.find((row) => row.input === input);
-    if (!expected) throw new Error(`テストデータがありません: ${input}`);
+  it.each(standardCases)("「$input」の判定と候補番号を返す", (expected) => {
+    const { input } = expected;
     const result = resolvePostalCode(input);
     expect(result.status).toBe(expected.status);
     expect([...result.codes].sort()).toEqual([...expected.codes].sort());

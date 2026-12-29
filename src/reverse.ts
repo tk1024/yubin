@@ -1,6 +1,6 @@
 import { inflateSync, strFromU8 } from "fflate";
 import { chunks, supplement } from "./__generated__/reverse";
-import { matchesNumber } from "./address/condition";
+import { matchesNumber, type PostalRule as Rule } from "./address/condition";
 import { parseAddress } from "./address/parse";
 import { createAddressSearch } from "./address/search";
 import { base64ToBytes } from "./base64";
@@ -28,7 +28,6 @@ export type PostalCodeResult = {
 const extra = supplement
   ? createAddressSearch(() => base64ToBytes(supplement))
   : undefined;
-type Rule = [postalCode: string, condition: string];
 const cache = new Map<string, Map<string, Rule[]>>();
 function findRules(prefecture: string, address: string) {
   let block = cache.get(prefecture);
@@ -54,12 +53,12 @@ function select(rules: Rule[], number: string) {
   const matches: Rule[] = [],
     fallback: Rule[] = [];
   for (const rule of rules) {
-    const condition = rule[1];
+    const [, condition, matched] = rule;
     if (condition === "その他") {
       fallback.push(rule);
       continue;
     }
-    if (!condition || condition === "次のビルを除く") {
+    if (matched || !condition || condition === "次のビルを除く") {
       matches.push(rule);
       continue;
     }
@@ -73,7 +72,11 @@ function select(rules: Rule[], number: string) {
 
 /** 入力と一致する全町域の標準郵便番号を調べる。 */
 export function resolvePostalCode(input: string): PostalCodeResult {
-  const parsed = parseAddress(input, extra);
+  const text = input
+    .trimStart()
+    .replace(/^(兵庫県)?宝塚市/, "$1宝塚市")
+    .replace(/^(宮城県)?塩釜市/, "$1塩竈市");
+  const parsed = parseAddress(text, extra);
   const candidates: PostalCandidate[] = [];
   const towns = parsed.candidates.filter((c) => c.level === "town");
   if (!towns.length)
@@ -96,7 +99,14 @@ export function resolvePostalCode(input: string): PostalCodeResult {
   if (parsed.rest)
     return { ...result, status: "unresolved", reason: "unparsed" };
   if (missing) return { ...result, status: "unresolved", reason: "unmatched" };
-  if (uncertain && parsed.number)
+  const gridWithoutUnit =
+    parsed.number &&
+    /^\d+$/.test(parsed.number.normalized) &&
+    codes.length > 1 &&
+    candidates.every(
+      (c) => c.address.startsWith("北海道") && /[条線]$/.test(c.condition),
+    );
+  if (uncertain && parsed.number && !gridWithoutUnit)
     return { ...result, status: "unresolved", reason: "condition" };
   if (codes.length > 1)
     return {

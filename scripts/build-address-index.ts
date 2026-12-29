@@ -2,8 +2,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { zipSync } from "fflate";
 import { frontCoded } from "../src/address/front-coded";
-import { buildCorpus, corpus } from "./address-corpus";
+import { buildCorpus, corpus, jsonTowns } from "./address-corpus";
 import { readTowns } from "./address-data";
+import { RegionalNames } from "./regional";
 import { reverseData } from "./reverse-data";
 
 export async function buildAddressIndex(file: string) {
@@ -36,10 +37,12 @@ function encode({
 async function main() {
   const dir = join(__dirname, "../src/__generated__");
   const raw = join(__dirname, "../raw");
-  const national = process.argv.includes("--town-only")
-    ? await buildCorpus(readTowns(raw))
-    : await corpus(join(raw, "addresses.jsonl"));
-  const { chunks, extra } = await reverseData(raw, national);
+  const regional = new RegionalNames();
+  const rows = process.argv.includes("--town-only")
+    ? readTowns(raw)
+    : jsonTowns(join(raw, "addresses.jsonl"));
+  const national = await buildCorpus(regional.collect(rows));
+  const { chunks, extra } = await reverseData(raw, national, regional);
   const supplement = extra ? Buffer.from(encode(extra)).toString("base64") : "";
   const bytes = encode(national);
   mkdirSync(dir, { recursive: true });

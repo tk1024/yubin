@@ -1,7 +1,9 @@
 import { deflateSync, strToU8 } from "fflate";
+import type { PostalRule as Rule } from "../src/address/condition";
 import { normalizeAddressInput } from "../src/normalize";
 import { buildCorpus } from "./address-corpus";
 import { readKenAll } from "./postal-rows";
+import { RegionalNames } from "./regional";
 
 type Region = {
   prefecture: string;
@@ -10,12 +12,12 @@ type Region = {
   ward: string;
 };
 type Town = Region & { town: string };
-type Rule = [postalCode: string, condition: string];
 
 // 町字マスターと表記の異なる町域だけ日本郵便の表記で索引を補う。
 export async function reverseData(
   dir: string,
   national: Awaited<ReturnType<typeof buildCorpus>>,
+  regional = new RegionalNames(),
 ) {
   const regions = new Map<string, Region>();
   const towns = new Set<string>();
@@ -36,6 +38,7 @@ export async function reverseData(
   });
   const extras: Town[] = [];
   const blocks = new Map<string, Map<string, Rule[]>>();
+  const entries: Town[] = [];
   for (const row of readKenAll(dir)) {
     const { prefecture, city, postalCode } = row;
     if (
@@ -59,16 +62,44 @@ export async function reverseData(
     if (rules) rules.push([postalCode, condition]);
     else {
       block.set(address, [[postalCode, condition]]);
-      if (!towns.has(address)) {
-        const region = regions.get(prefecture + city) ?? {
-          prefecture,
-          city,
-          county: "",
-          ward: "",
-        };
-        extras.push({ ...region, town });
-      }
+      const region = regions.get(prefecture + city) ?? {
+        prefecture,
+        city,
+        county: "",
+        ward: "",
+      };
+      const entry = { ...region, town: normalizeAddressInput(town) };
+      entries.push(entry);
+      if (!towns.has(address)) extras.push(entry);
     }
+  }
+  // 公式の町域表記を優先し、別表記同士の衝突は全候補を保持する。
+  const generated = new Map<string, Rule[]>();
+  for (const entry of entries) {
+    const { prefecture, county, city, ward, town } = entry;
+    const region = prefecture + county + city + ward;
+    const block = blocks.get(prefecture);
+    const rules = block?.get(region + town);
+    if (!block || !rules) continue;
+    regional.aliases(region, town, rules, towns, (alias, rows) => {
+      const key = region + alias;
+      let list = generated.get(key);
+      if (!list) {
+        if (block.has(key)) return;
+        list = [];
+        generated.set(key, list);
+        block.set(key, list);
+        if (!towns.has(key)) extras.push({ ...entry, town: alias });
+      }
+      for (const row of rows) {
+        if (
+          !list.some(
+            (r) => r[0] === row[0] && r[1] === row[1] && r[2] === row[2],
+          )
+        )
+          list.push(row);
+      }
+    });
   }
   const chunks: Record<string, string> = {};
   for (const [prefecture, block] of blocks) {
