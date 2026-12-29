@@ -38,3 +38,27 @@ it("住所から復元できないキーを配布前に検出する", async () =
   data.keys[0] = "異なるキー";
   expect(() => packAddressIndex(data)).toThrow();
 });
+
+it("同名町域が混在し、親付きキーの候補順が変わる場合も復元する", async () => {
+  const data = await buildCorpus(
+    ["甲市", "乙市", "甲市北区"].flatMap((city) =>
+      ["新町", "新町北", "北", "本町"].map((town) => ({ ...base, city, town })),
+    ),
+  );
+  const index = decodeAddressIndex(packAddressIndex(data));
+  expect(index.postings).toEqual(data.payload.postings);
+  expect(index.addresses).toEqual(data.payload.addresses);
+});
+
+it("128文字以上の共通部分と128件以上の同名候補を復元する", async () => {
+  const data = await buildCorpus(
+    Array.from({ length: 130 }, (_, i) => ({
+      ...base,
+      city: "市".repeat(130) + i,
+      town: "本町",
+    })),
+  );
+  const index = decodeAddressIndex(packAddressIndex(data));
+  const [start] = index.search("本町");
+  expect(index.postings[start + 1] - index.postings[start]).toBe(130);
+});

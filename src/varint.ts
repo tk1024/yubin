@@ -1,6 +1,6 @@
 export function readVarints(bytes: Uint8Array) {
   let pos = 0;
-  return () => {
+  const read = () => {
     let value = 0;
     for (let shift = 0; shift <= 28; shift += 7) {
       const byte = bytes[pos++];
@@ -11,4 +11,6 @@ export function readVarints(bytes: Uint8Array) {
     }
     throw new Error("Invalid unsigned varint");
   };
+  read.done = () => pos === bytes.length;
+  return read;
 }
