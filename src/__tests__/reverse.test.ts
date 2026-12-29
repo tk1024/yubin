@@ -2,38 +2,15 @@ import { describe, expect, it } from "vitest";
 import { getPostalCode, resolvePostalCode } from "../reverse";
 import { reverseCases } from "./fixtures/address-search";
 
-// 地域固有の表記、番地による番号の分岐、事業所の判定は別のテストで扱う。
-const standardInputs = [
-  "京都市中京区亀屋町",
-  "青森市月見野",
-  "青森市蛍沢",
-  "青森市駒込",
-  "山形市十文字",
-  "名古屋市天白区塩釜口",
-  "島田市牧之原",
-  "島田市牧之原254番地",
-  "島田市牧之原255番地",
-  "島田市牧之原257番地",
-  "函館市赤川",
-  "函館市赤川町",
-  "二戸市浄法寺町下沢",
-  "二戸市浄法寺町下ノ沢",
-  "花巻市十二丁目",
-  "犬上郡多賀町一円",
-  "府中市府中町",
-  "晴海",
-  "中央区晴海",
-  "東京都中央区晴海１－２－３",
-  "渋谷区存在しない町",
-  "",
-];
-
-describe("標準郵便番号の逆引き", () => {
-  it.each(standardInputs)("「%s」の判定と候補番号を返す", (input) => {
-    const expected = reverseCases.find((row) => row.input === input);
-    if (!expected) throw new Error(`テストデータがありません: ${input}`);
+describe("郵便番号の逆引き", () => {
+  it.each(reverseCases)("「$input」の判定と候補番号を返す", (expected) => {
+    const { input } = expected;
     const result = resolvePostalCode(input);
     expect(result.status).toBe(expected.status);
+    if ("source" in expected)
+      expect([...new Set(result.candidates.map((c) => c.source))]).toEqual([
+        expected.source,
+      ]);
     expect([...result.codes].sort()).toEqual([...expected.codes].sort());
     const code = expected.status === "unique" ? expected.codes[0] : null;
     expect(result.postalCode).toBe(code);
@@ -61,6 +38,7 @@ describe("標準郵便番号の逆引き", () => {
     const result = resolvePostalCode("青森市駒込");
     expect(result).toMatchObject({ status: "ambiguous", reason: "condition" });
     expect(result.candidates).toContainEqual({
+      source: "ken_all",
       address: "青森県青森市駒込",
       postalCode: "0300954",
       condition: "月見野",
@@ -101,9 +79,9 @@ describe("標準郵便番号の逆引き", () => {
     "中央区",
     "中央区晴",
     "東京都渋谷区神宮前存在しない町",
-    "東京都中央区晴海オフィスタワーＸ３階",
-    "札幌市中央区北1条西2丁目 札幌市役所",
-    "金沢市浅野本町ロ104番地 トヨタモビリティ石川株式会社",
+    "東京都中央区晴海オフィスタワーＸ300階",
+    "札幌市中央区北1条西3丁目 札幌市役所",
+    "金沢市浅野本町ロ104番地 トヨタモビリティ石川",
   ])("入力途中や未解釈の条件から標準番号を確定しない「%s」", (input) => {
     const result = resolvePostalCode(input);
     expect(result.status).not.toBe("unique");

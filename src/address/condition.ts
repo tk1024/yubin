@@ -1,5 +1,8 @@
 import { normalizeAddressInput } from "../normalize";
 
+// 別表記そのものが通り名・小字・条線の条件を満たす場合だけ matched を立てる。
+export type PostalRule = [postalCode: string, condition: string, matched?: 1];
+
 // 列挙に未対応の表記が混じる場合は、途中で一致しても判定しない。
 function includesNumber(list: string, value: number): boolean | undefined {
   let found = false;

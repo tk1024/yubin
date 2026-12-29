@@ -46,12 +46,14 @@
     "郵便番号"
   ],
   "scripts": {
-    "download:data": "tsx scripts/download-data.ts && tsx scripts/download-abr.ts --town-only",
+    "download:data": "tsx scripts/download-data.ts",
+    "update:towns": "tsx scripts/town-snapshot.ts",
+    "check:towns": "tsx scripts/check-town-update.ts",
     "download:address": "tsx scripts/download-data.ts && tsx scripts/download-abr.ts",
     "build:address": "tsx scripts/address-data.ts",
     "build:address-index": "tsx scripts/build-address-index.ts",
     "bench:address": "tsx scripts/benchmark/run.ts",
-    "build:data": "tsx scripts/build-data.ts && tsx scripts/build-address-index.ts --town-only",
+    "build:data": "tsx scripts/build-data.ts && tsx scripts/build-address-index.ts --snapshot",
     "build": "unbuild",
     "prepublishOnly": "pnpm build:data && pnpm build",
     "test": "vitest run",
