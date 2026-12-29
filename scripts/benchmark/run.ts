@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { suggestCases } from "../../src/__tests__/fixtures/address-search";
-import { corpus, type Payload, suggest } from "./corpus";
+import { frontCoded } from "../../src/address/front-coded";
+import { corpus, type Payload } from "../address-corpus";
+import { suggest } from "./corpus";
 import { doubleArray } from "./double-array";
-import { frontCoded, sorted } from "./sorted";
+import { sorted } from "./sorted";
 import { trie } from "./trie";
 import type { Index, Search } from "./types";
 

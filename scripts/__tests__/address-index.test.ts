@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { frontCoded } from "../../src/address/front-coded";
 import { doubleArray } from "../benchmark/double-array";
-import { frontCoded, sorted } from "../benchmark/sorted";
+import { sorted } from "../benchmark/sorted";
 import { trie } from "../benchmark/trie";
 
 const keys = [
