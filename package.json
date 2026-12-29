@@ -39,6 +39,7 @@
     "download:data": "tsx scripts/download-data.ts",
     "download:address": "pnpm download:data && tsx scripts/download-abr.ts",
     "build:address": "tsx scripts/address-data.ts",
+    "bench:address": "tsx scripts/benchmark/run.ts",
     "build:data": "tsx scripts/build-data.ts",
     "build": "unbuild",
     "prepublishOnly": "pnpm build:data && pnpm build",
