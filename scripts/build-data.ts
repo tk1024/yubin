@@ -2,7 +2,7 @@
  * CSV → 圧縮チャンク変換スクリプト
  *
  * raw/utf_ken_all.csv と raw/JIGYOSYO.CSV を読み込み、
- * 郵便番号の上位3桁ごとに列単位でデータを整理、deflate 圧縮し、
+ * 郵便番号の上位2桁ごとに列単位でデータを整理、deflate 圧縮し、
  * 索引と連結して chunks.bin と kana.bin に出力する。
  */
 import { createHash } from "node:crypto";

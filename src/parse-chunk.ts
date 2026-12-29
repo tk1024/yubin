@@ -44,7 +44,7 @@ function readKana(bytes: Uint8Array, alphabet: string) {
 
 function suffixes(n: number, read: () => number) {
   let suffix = 0;
-  const result = new Uint16Array(n);
+  const result = new Uint32Array(n);
   for (let i = 0; i < n; i++) {
     suffix += read();
     result[i] = suffix;
@@ -52,7 +52,7 @@ function suffixes(n: number, read: () => number) {
   return result;
 }
 
-function findCode(codes: Uint16Array, suffix: number) {
+function findCode(codes: Uint32Array, suffix: number) {
   let lo = 0,
     hi = codes.length;
   while (lo < hi) {
@@ -64,7 +64,7 @@ function findCode(codes: Uint16Array, suffix: number) {
   return -1;
 }
 
-// 一つの上3桁に対し下4桁は一意。標準と事業所を別々の昇順で保存する。
+// 一つの上2桁に対し下5桁は一意。標準と事業所を別々の昇順で保存する。
 function parseChunk(bytes: Uint8Array, kana?: () => string) {
   const data = inflateSync(bytes);
   const header = new DataView(data.buffer, data.byteOffset, data.byteLength);
@@ -167,7 +167,7 @@ export function createPostalTable(
   return (postalCode: string): LiteAddress | null => {
     const cached = cache.get(postalCode);
     if (cached) return cached;
-    const prefix = postalCode.slice(0, 3);
+    const prefix = postalCode.slice(0, 2);
     let group = groups.get(prefix);
     if (group === undefined) {
       const bytes = chunk(prefix);
@@ -178,7 +178,7 @@ export function createPostalTable(
       groups.set(prefix, group);
     }
     if (!group) return null;
-    const suffix = Number(postalCode.slice(3));
+    const suffix = Number(postalCode.slice(2));
     const { standard, offices } = group;
     const i = findCode(standard.codes, suffix);
     let result: LiteAddress;

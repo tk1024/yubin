@@ -109,7 +109,7 @@ function packGroup(
   let previous = 0,
     previousOffice = 0;
   for (const row of rows) {
-    const suffix = Number(row.postalCode.slice(3));
+    const suffix = Number(row.postalCode.slice(2));
     if (row.source === "ken_all") {
       deltas.push(suffix - previous);
       previous = suffix;
@@ -177,7 +177,7 @@ export function packPostalChunks(
   for (const row of [...entries].sort(
     (a, b) => Number(a.postalCode) - Number(b.postalCode),
   )) {
-    const prefix = row.postalCode.slice(0, 3);
+    const prefix = row.postalCode.slice(0, 2);
     const rows = groups.get(prefix) ?? [];
     rows.push(row);
     groups.set(prefix, rows);

@@ -46,7 +46,7 @@ function lookup(_size: number, code: string): OfficeRow {
   ];
 }
 
-it("下4桁のゼロ・旧番号の空白・同じ自治体コードの別表記・事業所の記号を保つ", () => {
+it("下5桁のゼロ・旧番号の空白・同じ自治体コードの別表記・事業所の記号を保つ", () => {
   const rows: Address[] = [
     office,
     { ...standard, postalCode: "0019998", cityKana: "別表記" },
@@ -95,7 +95,7 @@ it("事業所だけのチャンクを扱い、不一致の参照は生成時に�
   ).toThrow();
 });
 
-it("同じ上3桁に事業所があっても、該当する番号が引かれるまで参照しない", () => {
+it("同じ上2桁に事業所があっても、該当する番号が引かれるまで参照しない", () => {
   const { chunks, kana } = packPostalChunks([office, standard], lookup);
   const offices = vi.fn(lookup);
   const get = createPostalTable(
@@ -142,8 +142,8 @@ it("同名異読と共通化しない町域を混在させても読みと住所�
     standard,
     { ...standard, postalCode: "0010001", town: "別町", townKana: "ベツマチ" },
     { ...standard, postalCode: "0010002", townKana: "キタイチジョー" },
-    { ...standard, postalCode: "0020000" },
-    { ...standard, postalCode: "0030000", townKana: "キタイチジョー" },
+    { ...standard, postalCode: "0200000" },
+    { ...standard, postalCode: "0300000", townKana: "キタイチジョー" },
     office,
   ];
   const { chunks, kana } = packPostalChunks(rows, lookup);
@@ -164,4 +164,23 @@ it("同名異読と共通化しない町域を混在させても読みと住所�
   expect(() =>
     createPostalTable(core, lookup, () => undefined)(standard.postalCode),
   ).toThrow("Missing postal data");
+});
+
+it("上2桁の境界と下5桁が16ビットに収まらない番号を区別する", () => {
+  const rows = [
+    "0100000",
+    "0134463",
+    "0165535",
+    "0165536",
+    "0199999",
+    "0200000",
+  ].map((postalCode) => ({ ...standard, postalCode }));
+  const { chunks, kana } = packPostalChunks(rows, lookup);
+  const get = createPostalTable(
+    (k) => chunks[k],
+    lookup,
+    (k) => kana[k],
+  );
+  for (const row of rows) expect(get(row.postalCode)).toEqual(row);
+  expect(get("0199998")).toBeNull();
 });
