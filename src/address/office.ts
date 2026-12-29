@@ -1,5 +1,5 @@
 import { inflateSync, strFromU8 } from "fflate";
-import { offices } from "../__generated__/offices";
+import { offices } from "../__generated__/offices.cjs";
 import { base64ToBytes } from "../base64";
 import { normalizeAddressInput } from "../normalize";
 import { type OfficeRow, officeKey } from "./office-key";

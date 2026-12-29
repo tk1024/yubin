@@ -5,6 +5,9 @@
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
+  "imports": {
+    "#dict/*": "./dist/data/*.cjs"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -54,7 +57,7 @@
     "build:address-index": "tsx scripts/build-address-index.ts",
     "bench:address": "tsx scripts/benchmark/run.ts",
     "build:data": "tsx scripts/build-data.ts && tsx scripts/build-address-index.ts --snapshot",
-    "build": "unbuild",
+    "build": "unbuild && node scripts/check-dist.mjs",
     "prepublishOnly": "pnpm build:data && pnpm build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
