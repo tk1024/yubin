@@ -68,10 +68,15 @@ function decode(bytes: Uint8Array) {
 
 export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
   let cache: ReturnType<typeof decode> | undefined;
-  return (
+  function getDictionary() {
+    cache ??= decode(typeof source === "function" ? source() : source);
+    return cache;
+  }
+
+  function suggest(
     input: string,
     { offset = 0, limit = 20 }: SuggestOptions = {},
-  ): SuggestResult => {
+  ): SuggestResult {
     if (
       !Number.isSafeInteger(limit) ||
       limit < 1 ||
@@ -81,8 +86,7 @@ export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
       throw new RangeError("Invalid address search limit or offset");
     const q = normalizeAddressInput(input);
     if (!q) return { items: [], hasMore: false };
-    cache ??= decode(typeof source === "function" ? source() : source);
-    const { search, postings, addresses, item } = cache;
+    const { search, postings, addresses, item } = getDictionary();
     // 完全一致は先頭キーだけ。前方一致はキーをまたぐので登録順に戻す。
     const exactIds: number[] = [],
       prefixIds: number[] = [];
@@ -99,5 +103,6 @@ export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
       .slice(offset, offset + limit)
       .map((id, i) => item(id, offset + i < exactIds.length));
     return { items, hasMore: seen.size > offset + limit };
-  };
+  }
+  return { suggest, getDictionary };
 }

@@ -39,7 +39,7 @@ async function setup() {
     const bytes = await buildAddressIndex(file);
     const padded = new Uint8Array(bytes.length + 1);
     padded.set(bytes, 1);
-    return createAddressSearch(padded.subarray(1));
+    return createAddressSearch(padded.subarray(1)).suggest;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
