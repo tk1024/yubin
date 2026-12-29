@@ -250,7 +250,7 @@ type Address = KenAllAddress | JigyosyoAddress;
 
 サジェストにはデジタル庁の[全国町字マスター](https://dataset.address-br.digital.go.jp/datasets/b80e77a0e2d24e5692be4af885eb3de7/about)を使います。加工した辞書を含むアプリなどを再配布する際は、出典と利用条件の表示を維持してください。
 
-データはビルド時に deflate 圧縮してパッケージに同梱されます。
+データはビルド時に deflate 圧縮し、ESM と CommonJS で共有する辞書として `dist/data/` に同梱します。
 データの更新はパッケージのバージョンアップで反映されます。
 
 出典とデータごとの利用条件は [DATA-LICENSES.md](./DATA-LICENSES.md) に記載しています。
@@ -298,7 +298,7 @@ pnpm build:address
 
 町字マスターの取得先は2026年12月時点の形式です。[デジタル庁のシステム更改](https://www.digital.go.jp/policies/base_registry_address/csv-format-change)後は旧形式の更新が止まるため、継続して最新版を使うには取得先と列定義の見直しが必要です。
 
-中間データと日本郵便の標準・事業所CSVから辞書を作る場合は、続けて `pnpm build:address-index` を実行します。`src/__generated__/` に `address.bin`、`suggest.ts`、`reverse.ts`、`offices.ts` が生成されます。
+中間データと日本郵便の標準・事業所CSVから辞書を作る場合は、続けて `pnpm build:address-index` を実行します。`src/__generated__/` に `address.bin`、`suggest.cjs`、`reverse.cjs`、`offices.cjs` が生成されます。
 
 ### 順引き・サジェスト・逆引き用データの取得と検証
 

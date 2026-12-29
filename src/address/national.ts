@@ -1,4 +1,4 @@
-import { dictionary } from "../__generated__/suggest";
+import { dictionary } from "../__generated__/suggest.cjs";
 import { base64ToBytes } from "../base64";
 import { createAddressSearch } from "./search";
 

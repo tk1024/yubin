@@ -3,7 +3,7 @@
  *
  * raw/utf_ken_all.csv と raw/JIGYOSYO.CSV を読み込み、
  * 郵便番号の上位3桁ごとに CSV を作成、deflate 圧縮し、
- * base64 エンコードして src/__generated__/chunks.ts に出力する。
+ * base64 エンコードして src/__generated__/chunks.cjs に出力する。
  */
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { deflateSync } from "fflate";
 import type { Address } from "../src/types";
 import { readJigyosyo, readKenAll } from "./postal-rows";
+import { writeDictionary } from "./write-dictionary";
 
 const ROOT = join(__dirname, "..");
 const RAW_DIR = join(ROOT, "raw");
@@ -77,7 +78,7 @@ function main() {
     rows.push(toCsvRow(entry));
   }
 
-  const entries: string[] = [];
+  const chunks: Record<string, string> = {};
   let totalCsvBytes = 0;
   let totalCompressedBytes = 0;
 
@@ -89,12 +90,10 @@ function main() {
 
     totalCsvBytes += csvBytes.length;
     totalCompressedBytes += compressed.length;
-    entries.push(`"${prefix}":"${base64}"`);
+    chunks[prefix] = base64;
   }
 
-  // src/__generated__/chunks.ts を生成
-  const tsContent = `// Generated file - do not edit\nexport const chunks: Record<string, string> = {${entries.join(",")}};\n`;
-  writeFileSync(join(GENERATED_DIR, "chunks.ts"), tsContent);
+  writeDictionary(GENERATED_DIR, "chunks", { chunks });
 
   // Stable metadata can be compared even though generated chunks are ignored.
   const sources = ["utf_ken_all.csv", "JIGYOSYO.CSV"].map((file) => ({
@@ -111,9 +110,6 @@ function main() {
   console.log(`CSV total: ${(totalCsvBytes / 1024 / 1024).toFixed(2)} MB`);
   console.log(
     `Deflated total: ${(totalCompressedBytes / 1024 / 1024).toFixed(2)} MB`,
-  );
-  console.log(
-    `chunks.ts: ${(Buffer.byteLength(tsContent) / 1024 / 1024).toFixed(2)} MB`,
   );
   console.log(`Chunks: ${csvChunks.size}`);
 }

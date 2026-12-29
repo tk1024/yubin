@@ -1,5 +1,5 @@
 import { inflateSync, strFromU8 } from "fflate";
-import { chunks, supplement } from "./__generated__/reverse";
+import { chunks, supplement } from "./__generated__/reverse.cjs";
 import { matchesNumber, type PostalRule as Rule } from "./address/condition";
 import { floorCondition } from "./address/floor";
 import { type OfficeCandidate, officeCandidates } from "./address/office";

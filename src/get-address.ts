@@ -1,5 +1,5 @@
 import { inflateSync } from "fflate";
-import { chunks } from "./__generated__/chunks";
+import { chunks } from "./__generated__/chunks.cjs";
 import { base64ToBytes } from "./base64";
 import { normalizePostalCode } from "./normalize";
 import { parseChunk } from "./parse-chunk";
