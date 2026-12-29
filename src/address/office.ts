@@ -1,6 +1,6 @@
 import { inflateSync, strFromU8 } from "fflate";
-import { offices } from "../__generated__/offices.cjs";
-import { base64ToBytes } from "../base64";
+import { load } from "../__generated__/offices.cjs";
+import { chunkReader } from "../dictionary";
 import { normalizeAddressInput } from "../normalize";
 import { type OfficeRow, officeKey } from "./office-key";
 
@@ -12,6 +12,7 @@ export type OfficeCandidate = {
   condition: "";
 };
 
+const officeChunk = chunkReader(load);
 const cache = new Map<number, Map<string, OfficeRow[]>>();
 
 export function officeCandidates(
@@ -19,13 +20,12 @@ export function officeCandidates(
   name: string,
 ): OfficeCandidate[] {
   const key = officeKey(name);
-  const bytes = offices[key.length];
-  if (!bytes || !address) return [];
+  if (!address) return [];
   let group = cache.get(key.length);
   if (!group) {
-    const rows: OfficeRow[] = JSON.parse(
-      strFromU8(inflateSync(base64ToBytes(bytes))),
-    );
+    const bytes = officeChunk(String(key.length));
+    if (!bytes) return [];
+    const rows: OfficeRow[] = JSON.parse(strFromU8(inflateSync(bytes)));
     group = new Map();
     for (const row of rows) {
       const label = officeKey(row[0]);

@@ -1,23 +1,23 @@
 import { inflateSync } from "fflate";
-import { chunks } from "./__generated__/chunks.cjs";
-import { base64ToBytes } from "./base64";
+import { load } from "./__generated__/chunks.cjs";
+import { chunkReader } from "./dictionary";
 import { normalizePostalCode } from "./normalize";
 import { parseChunk } from "./parse-chunk";
 import type { Address } from "./types";
 
+const postalChunk = chunkReader(load);
 const cache = new Map<string, Map<string, Address> | null>();
 
 function loadChunk(prefix: string): Map<string, Address> | null {
   const cached = cache.get(prefix);
   if (cached !== undefined) return cached;
 
-  const base64 = chunks[prefix];
-  if (!base64) {
+  const compressed = postalChunk(prefix);
+  if (!compressed) {
     cache.set(prefix, null);
     return null;
   }
 
-  const compressed = base64ToBytes(base64);
   const decompressed = inflateSync(compressed);
   const csv = new TextDecoder().decode(decompressed);
   const map = parseChunk(csv);

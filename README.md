@@ -253,6 +253,12 @@ type Address = KenAllAddress | JigyosyoAddress;
 データはビルド時に deflate 圧縮し、ESM と CommonJS で共有する辞書として `dist/data/` に同梱します。
 データの更新はパッケージのバージョンアップで反映されます。
 
+### バイナリ辞書の読み込み
+
+Node.js では各機能を初めて使うときに対応する `.bin` を同期的に読み込みます。サーバー用にバンドルする場合は `yubin` とそのサブパスを外部依存として扱い、パッケージごと配置してください。
+
+ブラウザではバンドラーが辞書を JavaScript に埋め込みます。実行時に辞書の URL へ通信する必要はありません。バイナリのインポート（`with { type: "bytes" }`）か、Vite の `?url&inline` に対応するバンドラーが必要です。バンドル時に Base64 へ変換される場合があるため、インストール容量の削減率とブラウザの転送量の削減率は異なります。
+
 出典とデータごとの利用条件は [DATA-LICENSES.md](./DATA-LICENSES.md) に記載しています。
 
 ### 全国町字マスターの更新
@@ -298,7 +304,7 @@ pnpm build:address
 
 町字マスターの取得先は2026年12月時点の形式です。[デジタル庁のシステム更改](https://www.digital.go.jp/policies/base_registry_address/csv-format-change)後は旧形式の更新が止まるため、継続して最新版を使うには取得先と列定義の見直しが必要です。
 
-中間データと日本郵便の標準・事業所CSVから辞書を作る場合は、続けて `pnpm build:address-index` を実行します。`src/__generated__/` に `address.bin`、`suggest.cjs`、`reverse.cjs`、`offices.cjs` が生成されます。
+中間データと日本郵便の標準・事業所CSVから辞書を作る場合は、続けて `pnpm build:address-index` を実行します。`src/__generated__/` に `address.bin`、`reverse.bin`、`offices.bin` と読み込み用のモジュール が生成されます。
 
 ### 順引き・サジェスト・逆引き用データの取得と検証
 

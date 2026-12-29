@@ -6,7 +6,10 @@
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
   "imports": {
-    "#dict/*": "./dist/data/*.cjs"
+    "#dict/*": {
+      "browser": "./dist/data/*.mjs",
+      "default": "./dist/data/*.cjs"
+    }
   },
   "exports": {
     ".": {

@@ -17,11 +17,13 @@ export default defineBuildConfig({
           resolveId(id) {
             const name = id.match(/__generated__\/(\w+)\.cjs$/)?.[1];
             if (!name) return null;
-            const file = `${name}.cjs`;
-            copyFileSync(
-              join(ctx.options.rootDir, "src/__generated__", file),
-              join(dir, file),
-            );
+            for (const ext of ["bin", "cjs", "mjs"]) {
+              const file = `${name}.${ext}`;
+              copyFileSync(
+                join(ctx.options.rootDir, "src/__generated__", file),
+                join(dir, file),
+              );
+            }
             return { id: `#dict/${name}`, external: true };
           },
         },
