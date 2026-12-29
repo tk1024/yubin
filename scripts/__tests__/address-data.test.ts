@@ -146,7 +146,7 @@ it("町字マスター単体から統合データと同じサジェスト辞書�
   const bytes = await buildSuggestIndex(dir);
   expect(bytes).toEqual(await buildAddressIndex(file));
   let loads = 0;
-  const search = createAddressSearch(() => {
+  const { suggest: search } = createAddressSearch(() => {
     loads++;
     return bytes;
   });
