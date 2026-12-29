@@ -138,7 +138,32 @@ type Address = KenAllAddress | JigyosyoAddress;
 データはビルド時に deflate 圧縮してパッケージに同梱されます。
 データの更新はパッケージのバージョンアップで反映されます。
 
-### データの取得と検証
+出典とデータごとの利用条件は [DATA-LICENSES.md](./DATA-LICENSES.md) に記載しています。
+
+### 開発用の住所データ
+
+サジェストと逆引きの開発には、日本郵便の2ファイルとデジタル庁の全国町字マスター、町字・郵便番号変換表を使います。依存関係をインストールしてから次の順で実行してください。
+
+```bash
+pnpm download:address
+pnpm build:address
+```
+
+生成先は `raw/addresses.jsonl` です。各行の `source` で内容を区別します。
+
+| source | 内容 |
+|---|---|
+| `ken_all` / `jigyosyo` | 同じ番号の別町域や事業所も残した日本郵便の全行 |
+| `town` | 自治体コードと町字IDで照合した有効な町字。京都の通り名は `kyotoStreet` に分離 |
+| `unmatched` | 町字IDが空、同じ自治体の標準番号がない、または有効な町字が見つからない対応情報 |
+| `manifest` | 最終行に各種別の件数と入力CSV 4件のSHA-256を記録 |
+
+`town.postalCodes` は候補の配列です。空の場合は未対応を表し、複数の場合は丁目・番地などの条件を確認する必要があります。
+この中間データは npm パッケージや日次公開の対象に含めていません。
+
+町字マスターの取得先は2026年12月時点の形式です。[デジタル庁のシステム更改](https://www.digital.go.jp/policies/base_registry_address/csv-format-change)後は旧形式の更新が止まるため、継続して最新版を使うには取得先と列定義の見直しが必要です。
+
+### 順引きデータの取得と検証
 
 ```bash
 pnpm install --frozen-lockfile
