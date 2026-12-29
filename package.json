@@ -1,7 +1,7 @@
 {
   "name": "yubin",
   "version": "0.2.5",
-  "description": "Japanese postal code to address lookup. Offline, sync API.",
+  "description": "Japanese postal code lookup and address suggestions. Offline, sync API.",
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
   "types": "dist/index.d.ts",
@@ -15,6 +15,11 @@
       "types": "./dist/normalize.d.ts",
       "import": "./dist/normalize.mjs",
       "require": "./dist/normalize.cjs"
+    },
+    "./suggest": {
+      "types": "./dist/suggest.d.ts",
+      "import": "./dist/suggest.mjs",
+      "require": "./dist/suggest.cjs"
     }
   },
   "files": [
@@ -36,12 +41,12 @@
     "郵便番号"
   ],
   "scripts": {
-    "download:data": "tsx scripts/download-data.ts",
-    "download:address": "pnpm download:data && tsx scripts/download-abr.ts",
+    "download:data": "tsx scripts/download-data.ts && tsx scripts/download-abr.ts --town-only",
+    "download:address": "tsx scripts/download-data.ts && tsx scripts/download-abr.ts",
     "build:address": "tsx scripts/address-data.ts",
     "build:address-index": "tsx scripts/build-address-index.ts",
     "bench:address": "tsx scripts/benchmark/run.ts",
-    "build:data": "tsx scripts/build-data.ts",
+    "build:data": "tsx scripts/build-data.ts && tsx scripts/build-address-index.ts --town-only",
     "build": "unbuild",
     "prepublishOnly": "pnpm build:data && pnpm build",
     "test": "vitest run",

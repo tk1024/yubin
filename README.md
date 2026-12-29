@@ -1,8 +1,9 @@
 # yubin
 
-Japanese postal code to address lookup. Offline, sync API. Node.js / browser.
+Japanese postal code lookup and address suggestions. Offline, sync API. Node.js / browser.
 
 - 標準郵便番号（ken_all）と事業所個別郵便番号（JIGYOSYO）の両方に対応
+- 都道府県・郡・市区町村・区・町名の先頭から全国の住所候補を検索
 - 同期 API — `await` 不要
 - Node.js / ブラウザ両対応
 - データは npm パッケージに同梱（オフライン動作）
@@ -88,6 +89,43 @@ normalizeAddressInput("花巻市十二丁目 第三ビル５０１号室");
 漢数字、異体字、住所の途中の空白は保持します。住所の補完や実在確認は行いません。
 同じモジュールから `normalizePostalCode` も利用できます。
 
+### `suggest(input: string, options?: SuggestOptions): SuggestResult`
+
+`yubin/suggest` から全国の住所を町名まで検索できます。検索時の通信は不要です。
+
+```ts
+import { suggest } from "yubin/suggest";
+
+const { items, hasMore } = suggest("中央区晴");
+// items[0] は次の候補。hasMore は false。
+// {
+//   address: "東京都中央区晴海", level: "town", match: "prefix",
+//   prefecture: "東京都", county: "", city: "中央区", ward: "", town: "晴海"
+// }
+
+const first = suggest("中央区", { limit: 5 });
+if (first.hasMore) {
+  const next = suggest("中央区", { limit: 5, offset: first.items.length });
+  console.log(next.items.map(item => item.address));
+}
+```
+
+- 「中央区」では全国の該当する区を返します。「中央区晴」のように町名を入力し始めると、該当する区の町名まで絞り込みます。
+- 「晴海」では完全一致の「晴海」を先に、続いて「晴海町」「晴海台」などの前方一致を返します。同順位では元データの登録順です。丁目は町名にまとめます。
+- 入力には `normalizeAddressInput` を適用します。空文字・空白だけの入力や該当なしの場合は `{ items: [], hasMore: false }` を返します。読み仮名や番地、郵便番号の検索には対応していません。
+- `limit` は取得件数の上限（既定20、1以上）、`offset` は先頭から読み飛ばす件数（既定0、0以上）です。範囲外の値や安全な整数以外を渡すと `RangeError` が発生します。
+
+`SuggestOptions`、`SuggestResult`、`SuggestItem`、`SuggestLevel` も同じモジュールから型として読み込めます。`items` の各要素は次の情報を持ちます。
+
+| フィールド | 内容 |
+|---|---|
+| `address` | 都道府県から始まる表示用住所 |
+| `match` | 完全一致は `exact`、前方一致は `prefix` |
+| `level` | 最後に一致した階層。下記の5つのフィールド名のいずれか |
+| `prefecture`, `county`, `city`, `ward`, `town` | 都道府県、郡、市区町村、政令市の区、町名。該当しない欄は空文字。東京23区は `city` に入ります。 |
+
+パッケージには順引きとサジェストの両方の辞書が入ります。`yubin` や `yubin/normalize` だけを使う場合、サジェスト辞書は読み込まれません。`yubin/suggest` の JavaScript は辞書を含めて約4.6 MB（通信圧縮前、データにより変動）です。初めて空白以外の文字を入力したときに辞書を同期的に展開し、以後は再利用します。ブラウザで初回の入力時に画面が止まる場合は、Web Worker 内での実行を検討してください。
+
 ## Types
 
 ```ts
@@ -135,6 +173,8 @@ type Address = KenAllAddress | JigyosyoAddress;
 | utf_ken_all.csv | 標準郵便番号（約12万件） |
 | JIGYOSYO.CSV | 事業所個別郵便番号（約2万件） |
 
+サジェストにはデジタル庁の[全国町字マスター](https://dataset.address-br.digital.go.jp/datasets/b80e77a0e2d24e5692be4af885eb3de7/about)を使います。加工した辞書を含むアプリなどを再配布する際は、出典と利用条件の表示を維持してください。
+
 データはビルド時に deflate 圧縮してパッケージに同梱されます。
 データの更新はパッケージのバージョンアップで反映されます。
 
@@ -142,7 +182,7 @@ type Address = KenAllAddress | JigyosyoAddress;
 
 ### 開発用の住所データ
 
-サジェストと逆引きの開発には、日本郵便の2ファイルとデジタル庁の全国町字マスター、町字・郵便番号変換表を使います。依存関係をインストールしてから次の順で実行してください。
+逆引き用の中間データの生成には、日本郵便の2ファイルとデジタル庁の全国町字マスター、町字・郵便番号変換表を使います。依存関係をインストールしてから次の順で実行してください。
 
 ```bash
 pnpm download:address
@@ -163,19 +203,9 @@ pnpm build:address
 
 町字マスターの取得先は2026年12月時点の形式です。[デジタル庁のシステム更改](https://www.digital.go.jp/policies/base_registry_address/csv-format-change)後は旧形式の更新が止まるため、継続して最新版を使うには取得先と列定義の見直しが必要です。
 
-### 開発用の住所検索辞書
+中間データから同じ検索辞書を作る場合は、続けて `pnpm build:address-index` を実行します。出力先は `src/__generated__/address.bin` と、パッケージに組み込むための `src/__generated__/suggest.ts` です。
 
-`pnpm build:address` の後に `pnpm build:address-index` を実行すると、町字の件数を確認し、`src/__generated__/address.bin` を生成します。辞書には町名までの住所と検索キーを収録し、丁目や郵便番号の条件は元の中間データに残します。辞書と検索機能はまだ npm パッケージに含めていません。
-
-リポジトリ直下で次のコマンドを実行すると、生成した辞書を使って検索できます。
-
-```bash
-pnpm exec tsx -e 'import { readFileSync } from "node:fs"; import { createAddressSearch } from "./src/address/search"; const search = createAddressSearch(readFileSync("src/__generated__/address.bin")); console.log(search("中央区晴"))'
-```
-
-都道府県・郡・市区町村・政令市の区・町名の先頭から検索します。「中央区」では区までを返し、「中央区晴」と続けると「東京都中央区晴海」が候補になります。完全一致を優先し、同順位では元データの登録順に表示します。既定は先頭20件で、`search("中央区", { limit: 1, offset: 0 })` のように取得範囲を指定できます。`hasMore` は続きの有無を表します。
-
-### 順引きデータの取得と検証
+### 順引き・サジェスト用データの取得と検証
 
 ```bash
 pnpm install --frozen-lockfile
@@ -184,18 +214,18 @@ pnpm build:data
 pnpm typecheck && pnpm test && pnpm build
 ```
 
-`download:data` は両CSVのHTTP応答、ZIP、文字コード、列数、最低件数を検証します。
-`build:data` は、元CSVのSHA-256と収録件数を `postal-data.json` に記録します。
+`download:data` は日本郵便の2ファイルと全国町字マスターを取得し、HTTP応答、ZIP、文字コード、CSVの形式と最低件数を検証します。
+`build:data` は、順引きとサジェストの辞書を生成し、日本郵便の2ファイルのSHA-256と収録件数を `postal-data.json` に記録します。
 このファイルはnpmパッケージにも同梱されるため、収録データを確認できます。
 
 日次更新は `.github/workflows/release.yml` に集約しています。毎日9:23 JSTに以下を実行します。
 
-1. 日本郵便から両CSVを取得し、データを検証します。
+1. 日本郵便の2ファイルとデジタル庁の全国町字マスターを取得し、データを検証します。
 2. npmの最新公開版に同梱された `postal-data.json` と比較します。旧版にこのファイルがない場合は、初回更新として扱います。
 3. データに変更があればパッチ版を選び、lint・型チェック・テスト・ビルドを実行します。
 4. 検証後にバージョンと取得記録をmainへコミットし、npmに公開してGitHub Releaseを作成します。
 
-同じデータでは再公開しません。npm公開が失敗しても、次回は実際の公開版と比較するため再試行できます。
+全国町字マスターだけの変更は公開判定に含めず、次のパッケージ公開時に反映します。npm公開が失敗しても、次回は実際の公開版と比較するため再試行できます。
 npmの公開要求が成功した後も、公開前のスキャンで取得可能になるまで時間がかかります。
 このワークフローは、公開要求が成功した実行に限り30秒間隔で最大30分待機します。
 期限内に取得できなければ、サマリーに「受付済み・取得未確認」と記録して停止します。

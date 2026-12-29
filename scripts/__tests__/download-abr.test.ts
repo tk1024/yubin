@@ -61,3 +61,14 @@ it("saves both CSVs with or without a trailing newline", async () => {
   expect(await readFile(join(dir, master), "utf8")).toBe(townData);
   expect(await readFile(join(dir, postal), "utf8")).toBe(linkData);
 });
+
+it("サジェスト用の取得では町字マスターだけを更新する", async () => {
+  const dir = await testDir();
+  const data = `${header}\n${rows}`;
+  await writeFile(join(dir, postal), "previous");
+  const fetchZip = vi.fn().mockResolvedValueOnce(archive(master, data));
+  await downloadAbr(dir, fetchZip, true);
+  expect(fetchZip).toHaveBeenCalledTimes(1);
+  expect(await readFile(join(dir, master), "utf8")).toBe(data);
+  expect(await readFile(join(dir, postal), "utf8")).toBe("previous");
+});

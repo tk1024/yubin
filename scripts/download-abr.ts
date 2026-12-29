@@ -17,11 +17,16 @@ const sources = [
   },
 ];
 
-export async function downloadAbr(dir: string, fetchZip = fetch) {
+export async function downloadAbr(
+  dir: string,
+  fetchZip = fetch,
+  townOnly = false,
+) {
+  const selected = townOnly ? sources.slice(0, 1) : sources;
   await mkdir(dir, { recursive: true });
   const stage = await mkdtemp(join(dir, ".abr-"));
   try {
-    for (const { url, file, columns } of sources) {
+    for (const { url, file, columns } of selected) {
       const response = await fetchZip(url, {
         signal: AbortSignal.timeout(120_000),
       });
@@ -45,7 +50,7 @@ export async function downloadAbr(dir: string, fetchZip = fetch) {
       await writeFile(join(stage, file), bytes);
       console.log(`${file}: ${rows} rows`);
     }
-    for (const { file } of sources) {
+    for (const { file } of selected) {
       await rename(join(stage, file), join(dir, file));
     }
   } finally {
@@ -57,7 +62,11 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  downloadAbr(join(__dirname, "..", "raw")).catch((error) => {
+  downloadAbr(
+    join(__dirname, "..", "raw"),
+    fetch,
+    process.argv.includes("--town-only"),
+  ).catch((error) => {
     console.error(error);
     process.exitCode = 1;
   });

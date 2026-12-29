@@ -3,13 +3,19 @@ import { normalizeAddressInput } from "../normalize";
 import { frontCoded, type Search } from "./front-coded";
 
 const fields = ["prefecture", "county", "city", "ward", "town"] as const;
-type Level = (typeof fields)[number];
-type Item = Record<Level, string> & {
+export type SuggestLevel = (typeof fields)[number];
+export type SuggestItem = Record<SuggestLevel, string> & {
   address: string;
-  level: Level;
+  level: SuggestLevel;
   match: "exact" | "prefix";
 };
-type Options = { offset?: number; limit?: number };
+export type SuggestOptions = {
+  /** 先頭から読み飛ばす件数。既定は0。 */
+  offset?: number;
+  /** 取得する最大件数。既定は20。 */
+  limit?: number;
+};
+export type SuggestResult = { items: SuggestItem[]; hasMore: boolean };
 
 export function* matches(search: Search, postings: Uint32Array, q: string) {
   if (!q) return;
@@ -24,7 +30,7 @@ export function* matches(search: Search, postings: Uint32Array, q: string) {
   }
 }
 
-export function createAddressSearch(bytes: Uint8Array) {
+function decode(bytes: Uint8Array) {
   const { keys, labels, postings: packed, lengths } = unzipSync(bytes);
   const search = frontCoded.decode(keys);
   const addresses: string[] = JSON.parse(new TextDecoder().decode(labels));
@@ -35,9 +41,9 @@ export function createAddressSearch(bytes: Uint8Array) {
   );
   for (let i = 1; i < postings[0]; i++) postings[i] += postings[i - 1];
 
-  function item(id: number, exact: boolean): Item {
+  function item(id: number, exact: boolean): SuggestItem {
     const address = addresses[id];
-    const result: Item = {
+    const result: SuggestItem = {
       address,
       match: exact ? "exact" : "prefix",
       level: "prefecture",
@@ -57,7 +63,15 @@ export function createAddressSearch(bytes: Uint8Array) {
     return result;
   }
 
-  return (input: string, { offset = 0, limit = 20 }: Options = {}) => {
+  return { search, postings, addresses, item };
+}
+
+export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
+  let cache: ReturnType<typeof decode> | undefined;
+  return (
+    input: string,
+    { offset = 0, limit = 20 }: SuggestOptions = {},
+  ): SuggestResult => {
     if (
       !Number.isSafeInteger(limit) ||
       limit < 1 ||
@@ -66,6 +80,9 @@ export function createAddressSearch(bytes: Uint8Array) {
     )
       throw new RangeError("Invalid address search limit or offset");
     const q = normalizeAddressInput(input);
+    if (!q) return { items: [], hasMore: false };
+    cache ??= decode(typeof source === "function" ? source() : source);
+    const { search, postings, addresses, item } = cache;
     // 完全一致は先頭キーだけ。前方一致はキーをまたぐので登録順に戻す。
     const exactIds: number[] = [],
       prefixIds: number[] = [];
