@@ -1,8 +1,7 @@
-import { inflateSync, strFromU8 } from "fflate";
 import { load } from "../__generated__/offices.cjs";
 import { chunkReader } from "../dictionary";
 import { normalizeAddressInput } from "../normalize";
-import { type OfficeRow, officeKey } from "./office-key";
+import { createOfficeTable } from "./office-table";
 
 export type OfficeCandidate = {
   source: "jigyosyo";
@@ -12,34 +11,22 @@ export type OfficeCandidate = {
   condition: "";
 };
 
-const officeChunk = chunkReader(load);
-const cache = new Map<number, Map<string, OfficeRow[]>>();
+export const officeTable = createOfficeTable(chunkReader(load));
 
 export function officeCandidates(
   address: string,
   name: string,
 ): OfficeCandidate[] {
-  const key = officeKey(name);
   if (!address) return [];
-  let group = cache.get(key.length);
-  if (!group) {
-    const bytes = officeChunk(String(key.length));
-    if (!bytes) return [];
-    const rows: OfficeRow[] = JSON.parse(strFromU8(inflateSync(bytes)));
-    group = new Map();
-    for (const row of rows) {
-      const label = officeKey(row[0]);
-      const entries = group.get(label) ?? [];
-      entries.push(row);
-      group.set(label, entries);
-    }
-    cache.set(key.length, group);
-  }
   const query = normalizeAddressInput(address);
   const result: OfficeCandidate[] = [];
-  for (const [companyName, prefecture, local, postalCode, alias] of group.get(
-    key,
-  ) ?? []) {
+  for (const [
+    companyName,
+    prefecture,
+    local,
+    postalCode,
+    alias,
+  ] of officeTable.byName(name)) {
     const target = query.startsWith(prefecture)
       ? query.slice(prefecture.length)
       : query;

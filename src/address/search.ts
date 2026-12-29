@@ -30,10 +30,11 @@ export function* matches(search: Search, postings: Uint32Array, q: string) {
 }
 
 function decode(bytes: Uint8Array) {
-  const { search, addresses, lengths, postings } = decodeAddressIndex(bytes);
+  const { search, displayId, addressAt, lengths, postings } =
+    decodeAddressIndex(bytes);
 
   function item(id: number, exact: boolean): SuggestItem {
-    const address = addresses[id];
+    const address = addressAt(id);
     const result: SuggestItem = {
       address,
       match: exact ? "exact" : "prefix",
@@ -54,7 +55,7 @@ function decode(bytes: Uint8Array) {
     return result;
   }
 
-  return { search, postings, addresses, item };
+  return { search, postings, displayId, addressAt, item };
 }
 
 export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
@@ -77,15 +78,15 @@ export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
       throw new RangeError("Invalid address search limit or offset");
     const q = normalizeAddressInput(input);
     if (!q) return { items: [], hasMore: false };
-    const { search, postings, addresses, item } = getDictionary();
+    const { search, postings, displayId, item } = getDictionary();
     // 完全一致は先頭キーだけ。前方一致はキーをまたぐので登録順に戻す。
     const exactIds: number[] = [],
       prefixIds: number[] = [];
-    const seen = new Set<string>();
+    const seen = new Set<number>();
     for (const { id, exact } of matches(search, postings, q)) {
-      const address = addresses[id];
-      if (seen.has(address)) continue;
-      seen.add(address);
+      const key = displayId(id);
+      if (seen.has(key)) continue;
+      seen.add(key);
       (exact ? exactIds : prefixIds).push(id);
     }
     prefixIds.sort((a, b) => a - b);

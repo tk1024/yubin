@@ -17,6 +17,11 @@
       "import": "./dist/index.mjs",
       "require": "./dist/index.cjs"
     },
+    "./lite": {
+      "types": "./dist/lite.d.ts",
+      "import": "./dist/lite.mjs",
+      "require": "./dist/lite.cjs"
+    },
     "./normalize": {
       "types": "./dist/normalize.d.ts",
       "import": "./dist/normalize.mjs",
@@ -57,7 +62,7 @@
     "check:towns": "tsx scripts/check-town-update.ts",
     "download:address": "tsx scripts/download-data.ts && tsx scripts/download-abr.ts",
     "build:address": "tsx scripts/address-data.ts",
-    "build:address-index": "tsx scripts/build-address-index.ts",
+    "build:address-index": "tsx scripts/build-data.ts && tsx scripts/build-address-index.ts",
     "bench:address": "tsx scripts/benchmark/run.ts",
     "build:data": "tsx scripts/build-data.ts && tsx scripts/build-address-index.ts --snapshot",
     "build": "unbuild && node scripts/check-dist.mjs",
@@ -69,6 +74,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.6",
+    "@gfx/zopfli": "1.0.15",
     "@types/node": "^25.3.5",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",

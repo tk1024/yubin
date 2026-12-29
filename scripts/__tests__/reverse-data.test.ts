@@ -1,9 +1,11 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { inflateSync, strFromU8 } from "fflate";
 import { expect, it, onTestFinished } from "vitest";
+import type { PostalRule } from "../../src/address/condition";
+import { decodeRules } from "../../src/address/rules";
 import { buildCorpus } from "../address-corpus";
+import { packRules } from "../pack-rules";
 import { reverseData } from "../reverse-data";
 
 it("案内行を除外し、同じ町域の条件と同じ郵便番号の別町域を残す", async () => {
@@ -30,7 +32,12 @@ it("案内行を除外し、同じ町域の条件と同じ郵便番号の別町�
     { prefecture: "県", county: "", city: "浜市", ward: "南区", town: "港町" },
   ]);
   const { chunks, extra } = await reverseData(dir, national);
-  expect(JSON.parse(strFromU8(inflateSync(chunks.県)))).toEqual([
+  const decoded = decodeRules(
+    chunks.県,
+    (id) => national.payload.addresses[id],
+    extra ? (id) => extra.payload.addresses[id] : undefined,
+  );
+  expect([...decoded]).toEqual([
     [
       "県浜市南区港町",
       [
@@ -42,4 +49,36 @@ it("案内行を除外し、同じ町域の条件と同じ郵便番号の別町�
   ]);
   expect(extra?.keys).toContain("南区一円");
   expect(extra?.keys).not.toContain("港町");
+});
+
+it("全国・補助・索引外の表記を混在させても、番号の先頭ゼロ・順序・照合済みフラグを保つ", () => {
+  const national = ["県甲市北１条", "県甲市港町", "県甲市山町"];
+  const supplement = ["県甲市東町", "県甲市西町"];
+  const rules = new Map<string, PostalRule[]>([
+    ["県甲市山町", [["9999999", "その他"]]],
+    [
+      "県甲市西町",
+      [
+        ["0000001", "１丁目", 1],
+        ["9999998", "１丁目"],
+      ],
+    ],
+    ["県甲市別名", [["0000000", "", 1]]],
+    [
+      "県甲市北1条",
+      [
+        ["0000001", ""],
+        ["0000001", "１丁目"],
+      ],
+    ],
+    ["県甲市東町", [["0000002", "その他"]]],
+  ]);
+  const chunks = packRules(new Map([["県", rules]]), national, supplement);
+  expect([
+    ...decodeRules(
+      chunks.県,
+      (id) => national[id],
+      (id) => supplement[id],
+    ),
+  ]).toEqual([...rules]);
 });

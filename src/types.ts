@@ -33,3 +33,8 @@ export type JigyosyoAddress = {
 };
 
 export type Address = KenAllAddress | JigyosyoAddress;
+
+/** 読み仮名を省いた yubin/lite の住所情報 */
+export type LiteAddress =
+  | Omit<KenAllAddress, "prefectureKana" | "cityKana" | "townKana">
+  | Omit<JigyosyoAddress, "companyNameKana">;

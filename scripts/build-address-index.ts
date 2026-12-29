@@ -2,7 +2,12 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { buildCorpus, corpus, jsonTowns } from "./address-corpus";
 import { readTowns } from "./address-data";
-import { officeData } from "./office-data";
+import {
+  compressChunks,
+  smallestDeflate,
+  withCompression,
+} from "./compress-data";
+import { compressIndex } from "./compress-index";
 import { packAddressIndex } from "./pack-address-index";
 import { RegionalNames } from "./regional";
 import { reverseData } from "./reverse-data";
@@ -28,13 +33,18 @@ async function main() {
       : jsonTowns(join(raw, "addresses.jsonl"));
   const national = await buildCorpus(regional.collect(rows));
   const { chunks, extra } = await reverseData(raw, national, regional);
-  if (extra) chunks.supplement = packAddressIndex(extra);
-  const bytes = packAddressIndex(national);
-  const offices = officeData(raw);
+  const [bytes, supplement, packed] = await withCompression((compress) => {
+    const encode = smallestDeflate(compress);
+    return Promise.all([
+      compressIndex(packAddressIndex(national), encode),
+      extra ? compressIndex(packAddressIndex(extra), encode) : undefined,
+      compressChunks(chunks, compress),
+    ]);
+  });
+  if (supplement) packed.supplement = supplement;
   mkdirSync(dir, { recursive: true });
   writeDictionary(dir, "address", bytes);
-  writeDictionary(dir, "reverse", packChunks(chunks));
-  writeDictionary(dir, "offices", packChunks(offices));
+  writeDictionary(dir, "reverse", packChunks(packed));
   console.log(
     "address.bin",
     bytes.length,

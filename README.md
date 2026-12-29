@@ -67,6 +67,21 @@ getAddress("〒150-0001");   // OK
 - 見つからない場合: `null`
 - 同一郵便番号が両データに存在する場合は事業所データを優先
 
+### 読み仮名を省いた順引き（`yubin/lite`）
+
+住所の自動入力などで読み仮名が不要な場合は、`yubin/lite` から `getAddress` を読み込めます。
+
+```ts
+import { getAddress, type LiteAddress } from "yubin/lite";
+
+const address: LiteAddress | null = getAddress("〒１５０-０００１");
+// address?.town は "神宮前"
+```
+
+標準郵便番号では `prefectureKana`、`cityKana`、`townKana`、事業所個別番号では `companyNameKana` が返り値に含まれません。ほかの項目や入力形式、該当する住所がない場合に `null` を返す動作は通常版と同じです。
+
+npm パッケージには両方の辞書が入ります。順引きに軽量版だけを使うと、ブラウザのバンドルから読み仮名の辞書（`kana.bin`）を除外できます。
+
 ### `normalizePostalCode(input: string): string | null`
 
 郵便番号を正規化します（ハイフン除去・全角→半角変換・`〒` 除去）。
@@ -253,6 +268,18 @@ type Address = KenAllAddress | JigyosyoAddress;
 データはビルド時に deflate 圧縮し、ESM と CommonJS で共有する辞書として `dist/data/` に同梱します。
 データの更新はパッケージのバージョンアップで反映されます。
 
+### バイナリ辞書の構成
+
+| ファイル | 内容 | 利用する機能 |
+|---|---|---|
+| `chunks.bin` | 郵便番号の上2桁ごとのデータ、自治体名と頻出する町域名の辞書 | 順引き |
+| `kana.bin` | 都道府県名・市区町村名・町域名・事業所名の読み仮名 | 通常版の順引き |
+| `offices.bin` | 事業所名の長さごとにまとめた名称と所在地 | 順引き・逆引き |
+| `address.bin` | 全国の住所と検索索引 | サジェスト・逆引き |
+| `reverse.bin` | 都道府県別の郵便番号・条件と補助住所索引 | 逆引き |
+
+順引きでは、事業所の番号に一致したときだけ該当する事業所名のグループを展開します。逆引きでは、全国・補助の住所をIDで参照します。各ファイルは同じビルドで生成した組み合わせで使用してください。
+
 ### バイナリ辞書の読み込み
 
 Node.js では各機能を初めて使うときに対応する `.bin` を同期的に読み込みます。サーバー用にバンドルする場合は `yubin` とそのサブパスを外部依存として扱い、パッケージごと配置してください。
@@ -304,7 +331,7 @@ pnpm build:address
 
 町字マスターの取得先は2026年12月時点の形式です。[デジタル庁のシステム更改](https://www.digital.go.jp/policies/base_registry_address/csv-format-change)後は旧形式の更新が止まるため、継続して最新版を使うには取得先と列定義の見直しが必要です。
 
-中間データと日本郵便の標準・事業所CSVから辞書を作る場合は、続けて `pnpm build:address-index` を実行します。`src/__generated__/` に `address.bin`、`reverse.bin`、`offices.bin` と読み込み用のモジュール が生成されます。
+中間データと日本郵便の標準・事業所CSVから辞書を作る場合は、続けて `pnpm build:address-index` を実行します。`src/__generated__/` に `chunks.bin`、`kana.bin`、`address.bin`、`reverse.bin`、`offices.bin` と読み込み用のモジュールが生成されます。
 
 ### 順引き・サジェスト・逆引き用データの取得と検証
 
@@ -318,6 +345,10 @@ pnpm typecheck && pnpm test && pnpm build
 `download:data` は日本郵便の2ファイルを取得し、HTTP応答、ZIP、文字コード、CSVの形式と最低件数を検証します。
 `build:data` は、町字の圧縮データの SHA-256 とレコード数を検証し、順引き・サジェスト・逆引きの辞書を生成し、日本郵便の2ファイルのSHA-256と収録件数を `postal-data.json` に記録します。
 このファイルはnpmパッケージにも同梱されるため、収録データを確認できます。
+
+辞書生成時は、従来のDEFLATEとZopfli（5反復）の出力を比較し、小さい方を採用します。全国住所・補助住所のZIPは内部のファイルごとに比較し、再構築後のZIP全体が大きくなる場合も元の形式を保持します。各辞書の展開結果が再圧縮前と一致することをビルド時に検証します。
+
+Zopfliは開発依存のWebAssembly版を使い、最大8ワーカーで実行します。利用側のアプリでは従来どおり `fflate` で展開できます。
 
 日次更新は `.github/workflows/release.yml` に集約しています。毎日9:23 JSTに以下を実行します。
 

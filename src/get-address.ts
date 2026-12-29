@@ -1,27 +1,16 @@
 import { load } from "./__generated__/chunks.cjs";
+import { load as loadKana } from "./__generated__/kana.cjs";
+import { officeTable } from "./address/office";
 import { chunkReader } from "./dictionary";
 import { normalizePostalCode } from "./normalize";
-import { parseChunk } from "./parse-chunk";
+import { createPostalTable } from "./parse-chunk";
 import type { Address } from "./types";
 
-const postalChunk = chunkReader(load);
-const cache = new Map<string, Map<string, Address> | null>();
-
-function loadChunk(prefix: string): Map<string, Address> | null {
-  const cached = cache.get(prefix);
-  if (cached !== undefined) return cached;
-
-  const compressed = postalChunk(prefix);
-  if (!compressed) {
-    cache.set(prefix, null);
-    return null;
-  }
-
-  const map = parseChunk(prefix, compressed);
-
-  cache.set(prefix, map);
-  return map;
-}
+const lookup = createPostalTable(
+  chunkReader(load),
+  officeTable.lookup,
+  chunkReader(loadKana),
+);
 
 /**
  * 郵便番号から住所情報を取得する。
@@ -31,11 +20,5 @@ function loadChunk(prefix: string): Map<string, Address> | null {
  */
 export function getAddress(postalCode: string): Address | null {
   const normalized = normalizePostalCode(postalCode);
-  if (normalized === null) return null;
-
-  const prefix = normalized.slice(0, 3);
-  const chunk = loadChunk(prefix);
-  if (chunk === null) return null;
-
-  return chunk.get(normalized) ?? null;
+  return normalized === null ? null : lookup(normalized);
 }

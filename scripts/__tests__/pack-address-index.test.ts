@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { decodeAddressIndex } from "../../src/address/compact";
+import { createAddressSearch } from "../../src/address/search";
 import { buildCorpus } from "../address-corpus";
 import { packAddressIndex } from "../pack-address-index";
 
@@ -11,7 +12,7 @@ it("共通の上位サロゲートを持つ町名と数字表記を候補順の�
   );
   const bytes = packAddressIndex(data);
   const index = decodeAddressIndex(bytes);
-  expect(index.addresses.slice(2)).toEqual([
+  expect([2, 3, 4].map(index.addressAt)).toEqual([
     "東京都中央区𠮷１－２",
     "東京都中央区𠮶１－２",
     "東京都中央区𠮷1-2",
@@ -37,4 +38,56 @@ it("住所から復元できないキーを配布前に検出する", async () =
   const data = await buildCorpus([{ ...base, town: "晴海" }]);
   data.keys[0] = "異なるキー";
   expect(() => packAddressIndex(data)).toThrow();
+});
+
+it("同名町域が混在し、親付きキーの候補順が変わる場合も復元する", async () => {
+  const data = await buildCorpus(
+    ["甲市", "乙市", "甲市北区"].flatMap((city) =>
+      ["新町", "新町北", "北", "本町"].map((town) => ({ ...base, city, town })),
+    ),
+  );
+  const index = decodeAddressIndex(packAddressIndex(data));
+  expect(index.postings).toEqual(data.payload.postings);
+  expect(data.payload.addresses.map((_, id) => index.addressAt(id))).toEqual(
+    data.payload.addresses,
+  );
+});
+
+it("128文字以上の共通部分と128件以上の同名候補を復元する", async () => {
+  const data = await buildCorpus(
+    Array.from({ length: 130 }, (_, i) => ({
+      ...base,
+      city: "市".repeat(130) + i,
+      town: "本町",
+    })),
+  );
+  const index = decodeAddressIndex(packAddressIndex(data));
+  const [start] = index.search("本町");
+  expect(index.postings[start + 1] - index.postings[start]).toBe(130);
+});
+
+it("共通部分の長さが増減する住所を末尾から参照しても復元する", async () => {
+  const data = await buildCorpus(
+    ["東", "東京", "東京駅", "東西", "東西南北", "東西南", "西", "西北"].map(
+      (town) => ({ ...base, town }),
+    ),
+  );
+  const index = decodeAddressIndex(packAddressIndex(data));
+  for (let i = data.payload.addresses.length - 1; i >= 0; i--) {
+    expect(index.addressAt(i)).toBe(data.payload.addresses[i]);
+  }
+});
+
+it("階層の区切りが違っても同じ表示住所は一度だけ数え、最初の候補の階層を残す", async () => {
+  const data = await buildCorpus([
+    { ...base, city: "甲市", ward: "北区", town: "桜町" },
+    { ...base, city: "甲市北区", town: "桜町" },
+  ]);
+  const { suggest } = createAddressSearch(packAddressIndex(data));
+  const result = suggest("桜", { limit: 1 });
+  expect(result.hasMore).toBe(false);
+  expect(result.items).toMatchObject([
+    { city: "甲市", ward: "北区", town: "桜町" },
+  ]);
+  expect(suggest("桜", { offset: 1 }).items).toEqual([]);
 });
