@@ -2,6 +2,7 @@ import { unzipSync } from "fflate";
 import { normalizeAddressInput } from "../normalize";
 import { readVarints } from "../varint";
 import { ranges } from "./front-coded";
+import { decodeSuffixes } from "./suffixes";
 
 export const fields = ["prefecture", "county", "city", "ward", "town"] as const;
 
@@ -70,6 +71,7 @@ export function decodeAddressIndex(bytes: Uint8Array) {
   const {
     lengths: columns,
     prefixes,
+    alphabet,
     suffixes,
     counts,
     parents,
@@ -83,7 +85,7 @@ export function decodeAddressIndex(bytes: Uint8Array) {
   }
   const postings = decodePostings(counts, parents, deltas, lengths);
   const shared = readVarints(prefixes);
-  const text = new TextDecoder().decode(suffixes);
+  const text = decodeSuffixes(alphabet, suffixes);
   const addresses: string[] = [];
   const last = new Uint8Array(n);
   let previous = "",

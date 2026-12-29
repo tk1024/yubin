@@ -6,6 +6,7 @@ import {
   nextTownIds,
 } from "../src/address/compact";
 import type { buildCorpus } from "./address-corpus";
+import { packSuffixes } from "./pack-suffixes";
 import { writeVarint } from "./varint";
 
 function packAddresses(addresses: string[]) {
@@ -14,14 +15,14 @@ function packAddresses(addresses: string[]) {
     const previous = addresses[i - 1] ?? "";
     let n = 0;
     while (n < address.length && address[n] === previous[n]) n++;
-    // UTF-8変換時にサロゲートペアを分断しない。
+    // 共通部分の末尾でサロゲートペアを分断しない。
     if (n && /[\ud800-\udbff]/.test(address[n - 1])) n--;
     writeVarint(prefixes, n);
     return address.slice(n);
   });
   return {
     prefixes: Uint8Array.from(prefixes),
-    suffixes: new TextEncoder().encode(suffixes.join("")),
+    ...packSuffixes(suffixes.join("")),
   };
 }
 
