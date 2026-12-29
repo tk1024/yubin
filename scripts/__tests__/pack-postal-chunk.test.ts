@@ -184,3 +184,20 @@ it("上2桁の境界と下5桁が16ビットに収まらない番号を区別す
   for (const row of rows) expect(get(row.postalCode)).toEqual(row);
   expect(get("0199998")).toBeNull();
 });
+
+it("未登録番号では読みを開かず、事業所を先に引いても町域の読みを復元する", () => {
+  const rare = {
+    ...standard,
+    townKana: Array.from({ length: 300 }, (_, i) =>
+      String.fromCharCode(0x3000 + i),
+    ).join(""),
+  };
+  const { chunks, kana } = packPostalChunks([rare, office], lookup);
+  const readings = vi.fn((key: string) => kana[key]);
+  const get = createPostalTable((key) => chunks[key], lookup, readings);
+  expect(get("0019998")).toBeNull();
+  expect(readings).not.toHaveBeenCalled();
+  expect(get(office.postalCode)).toEqual(office);
+  expect(get(rare.postalCode)).toEqual(rare);
+  expect(readings.mock.calls).toEqual([["alphabet"], ["00"]]);
+});

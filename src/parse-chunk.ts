@@ -25,8 +25,18 @@ function oldCode(code: string, stored: OldCode) {
 
 // 読みは頻出するUTF-16符号単位を1バイトで表す。0は終端、255は原文2バイト。
 function readKana(bytes: Uint8Array, alphabet: string) {
-  let pos = 0;
-  return () => {
+  // 未参照の行は終端だけを探し、開始位置を再利用する。
+  const starts = [0];
+  return (row: number) => {
+    if (starts.length <= row) {
+      let cursor = starts[starts.length - 1];
+      while (starts.length <= row && cursor < bytes.length) {
+        const id = bytes[cursor++];
+        if (id === 255) cursor += 2;
+        else if (id === 0) starts.push(cursor);
+      }
+    }
+    let pos = starts[row];
     let text = "";
     while (pos < bytes.length) {
       const id = bytes[pos++];
@@ -66,11 +76,7 @@ function findCode(codes: Uint32Array, suffix: number) {
 }
 
 // 一つの上2桁に対し下5桁は一意。標準と事業所を別々の昇順で保存する。
-function parseChunk(
-  bytes: Uint8Array,
-  alphabet: Uint8Array,
-  kana?: () => string,
-) {
+function parseChunk(bytes: Uint8Array, alphabet: Uint8Array) {
   const data = inflateSync(bytes);
   const header = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const textStart = header.getUint32(0, true);
@@ -91,11 +97,6 @@ function parseChunk(
     codes: suffixes(n, read),
     cityIds: Array.from({ length: n }, read),
     flags: Array.from({ length: n }, read),
-    // 読みは自治体ごとに都道府県・市区町村の順、その後に未共通化の町域と事業所が続く。
-    cityKana:
-      kana && Array.from({ length: cities.length }, () => [kana(), kana()]),
-    readings:
-      kana && towns.map((town) => (typeof town === "string" ? kana() : town)),
     cities,
     oldCodes,
     towns,
@@ -106,12 +107,24 @@ function parseChunk(
     townLengths: Array.from({ length: m }, read),
     nameLengths: Array.from({ length: m }, read),
     codeTypes: Array.from({ length: m }, read),
-    readings: kana && Array.from({ length: m }, kana),
     cities: officeCities,
     oldCodes: officeOldCodes,
     postOffices,
   };
-  return { standard, offices };
+  // 自治体ごとの都道府県・市区町村の読み、未共通化の町域、事業所の順。
+  // 軽量版と該当番号がない場合は読みの位置も計算しない。
+  let rows: { town: Uint32Array; officeStart: number } | undefined;
+  function readingRows() {
+    if (!rows) {
+      const town = new Uint32Array(n);
+      let officeStart = cities.length * 2;
+      for (let i = 0; i < n; i++)
+        if (typeof towns[i] === "string") town[i] = officeStart++;
+      rows = { town, officeStart };
+    }
+    return rows;
+  }
+  return { standard, offices, readingRows };
 }
 
 function unpack(reader: Reader, key: string) {
@@ -144,24 +157,20 @@ export function createPostalTable(
   let textAlphabet: Uint8Array | undefined;
   let alphabet: string | undefined;
   let towns: string[] | undefined;
-  let readings: string[] | undefined;
+  const readings = new Map<string, ReturnType<typeof readKana>>();
   function kanaReader(reader: Reader, key: string) {
-    alphabet ??= metadata<string>(reader, "alphabet");
-    return readKana(unpack(reader, key), alphabet);
+    let read = readings.get(key);
+    if (!read) {
+      alphabet ??= metadata<string>(reader, "alphabet");
+      read = readKana(unpack(reader, key), alphabet);
+      readings.set(key, read);
+    }
+    return read;
   }
   function townName(ref: string | number) {
     if (typeof ref === "string") return ref;
     towns ??= metadata<string[]>(chunk, "common");
     return towns[ref];
-  }
-  function townReading(ref: string | number, reader: Reader) {
-    if (typeof ref === "string") return ref;
-    towns ??= metadata<string[]>(chunk, "common");
-    readings ??= Array.from(
-      { length: towns.length },
-      kanaReader(reader, "common"),
-    );
-    return readings[ref];
   }
   function city(jis: string) {
     const key = `c${jis.slice(0, 2)}`;
@@ -180,9 +189,8 @@ export function createPostalTable(
     if (group === undefined) {
       const bytes = chunk(prefix);
       if (bytes) {
-        const read = kana && kanaReader(kana, prefix);
         textAlphabet ??= unpack(chunk, "alphabet");
-        group = parseChunk(bytes, textAlphabet, read);
+        group = parseChunk(bytes, textAlphabet);
       } else group = null;
       groups.set(prefix, group);
     }
@@ -197,19 +205,24 @@ export function createPostalTable(
       const [jisCode, prefecture, cityName] =
         typeof ref === "string" ? city(ref) : ref;
       const flags = standard.flags[i];
+      const read = kana && kanaReader(kana, prefix);
+      const town = standard.towns[i];
       result = {
         source: "ken_all",
         postalCode,
         oldPostalCode: oldCode(postalCode, standard.oldCodes[i]),
         jisCode,
         prefecture,
-        ...(standard.cityKana && { prefectureKana: standard.cityKana[id][0] }),
+        ...(read && { prefectureKana: read(2 * id) }),
         city: cityName,
-        ...(standard.cityKana && { cityKana: standard.cityKana[id][1] }),
-        town: townName(standard.towns[i]),
-        ...(kana &&
-          standard.readings && {
-            townKana: townReading(standard.readings[i], kana),
+        ...(read && { cityKana: read(2 * id + 1) }),
+        town: townName(town),
+        ...(read &&
+          kana && {
+            townKana:
+              typeof town === "number"
+                ? kanaReader(kana, "common")(town)
+                : read(group.readingRows().town[i]),
           }),
         multiPostalCode: Boolean(flags & 1),
         koazabanchi: Boolean(flags & 2),
@@ -224,6 +237,7 @@ export function createPostalTable(
         typeof ref === "string" ? city(ref) : ref;
       const [companyName, , local] = office(offices.nameLengths[j], postalCode);
       const end = cityName.length + offices.townLengths[j];
+      const read = kana && kanaReader(kana, prefix);
       result = {
         source: "jigyosyo",
         postalCode,
@@ -234,7 +248,9 @@ export function createPostalTable(
         town: local.slice(cityName.length, end),
         streetAddress: local.slice(end),
         companyName,
-        ...(offices.readings && { companyNameKana: offices.readings[j] }),
+        ...(read && {
+          companyNameKana: read(group.readingRows().officeStart + j),
+        }),
         postOffice: offices.postOffices[j],
         codeType: offices.codeTypes[j] === 1 ? 1 : 0,
       };
