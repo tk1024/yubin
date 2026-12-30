@@ -85,6 +85,7 @@ test("通常版・軽量版・逆引き・サジェストでコードと結果�
   assert.doesNotMatch(await loaded(), /\/suggest-/);
   await page.locator('[data-mode="suggest"]').click();
   await checkPage(page, "中央区");
+  assert.match(await loaded(), /\/suggest-/);
   await page.getByText("次へ").click();
   await checkPage(page, "中央区", 10);
   await page.getByText("前へ").click();
