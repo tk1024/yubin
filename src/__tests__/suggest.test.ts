@@ -58,7 +58,13 @@ describe("suggest", () => {
   it("広い前方一致の先頭と途中のページが全件の登録順に一致する", () => {
     const { items } = suggest("大", { limit: Number.MAX_SAFE_INTEGER });
     const exactCount = items.filter((item) => item.match === "exact").length;
-    for (const offset of [0, exactCount, exactCount + 5, items.length - 5]) {
+    for (const offset of [
+      0,
+      Math.max(0, exactCount - 2),
+      exactCount,
+      exactCount + 5,
+      items.length - 5,
+    ]) {
       expect(suggest("大", { offset, limit: 5 })).toEqual({
         items: items.slice(offset, offset + 5),
         hasMore: offset + 5 < items.length,
