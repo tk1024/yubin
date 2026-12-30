@@ -66,3 +66,26 @@ test("通信失敗や不正なメタデータを待機済みとして扱わな�
     await assert.rejects(checkReleaseAge(["pkg@1.0.0"], now, request));
   }
 });
+
+test("接続が切れたら再取得し、復旧後も公開日時を検証する", async () => {
+  let calls = 0;
+  const request = async () => {
+    if (++calls === 1) throw new TypeError("fetch failed");
+    return Response.json({ name: "pkg", time: { "1.0.0": recent } });
+  };
+  await assert.rejects(checkReleaseAge(["pkg@1.0.0"], now, request), /72h/);
+  assert.equal(calls, 2);
+});
+
+test("通信が復旧しないときは3回で停止する", async () => {
+  let calls = 0;
+  const request = async () => {
+    calls++;
+    throw new TypeError("fetch failed");
+  };
+  await assert.rejects(
+    checkReleaseAge(["pkg@1.0.0"], now, request),
+    /pkg: npm request failed/,
+  );
+  assert.equal(calls, 3);
+});

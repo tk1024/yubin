@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 const cooldown = 72 * 60 * 60 * 1000;
@@ -8,15 +9,30 @@ const concurrency = 4;
 const packageKey =
   /^((?:@[\w-][\w.-]*\/)?[\w-][\w.-]*)@(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)$/;
 
-async function checkPackage(name, versions, now, request) {
+async function readMetadata(name, request) {
   const url = `https://registry.npmjs.org/${name.replace("/", "%2f")}`;
-  const response = await request(url, {
-    credentials: "omit",
-    redirect: "error",
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!response.ok) throw new Error(`${name}: npm HTTP ${response.status}`);
-  const metadata = await response.json();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await request(url, {
+        credentials: "omit",
+        redirect: "error",
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) throw new Error(`${name}: npm HTTP ${response.status}`);
+      return await response.json();
+    } catch (error) {
+      // 接続の中断とタイムアウトだけを再試行し、検証できなければ停止する。
+      if (!(error instanceof TypeError || error.name === "TimeoutError"))
+        throw error;
+      if (attempt === 2)
+        throw new Error(`${name}: npm request failed`, { cause: error });
+      await delay(500 * 2 ** attempt);
+    }
+  }
+}
+
+async function checkPackage(name, versions, now, request) {
+  const metadata = await readMetadata(name, request);
   if (metadata?.name !== name)
     throw new Error(`${name}: unexpected npm package`);
 
