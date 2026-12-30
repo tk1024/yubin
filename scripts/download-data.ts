@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { unzipSync } from "fflate";
 import { readJigyosyo, readKenAll } from "./postal-rows";
+import { stageFiles } from "./stage-files";
 
 const sources = [
   {
@@ -22,9 +23,8 @@ const sources = [
 ];
 
 export async function downloadPostal(dir: string, fetchZip = fetch) {
-  await mkdir(dir, { recursive: true });
-  const stage = await mkdtemp(join(dir, ".postal-"));
-  try {
+  const files = sources.map((source) => source.file);
+  return stageFiles(dir, "postal", files, async (stage) => {
     for (const source of sources) {
       let bytes: Uint8Array | undefined;
       for (let attempt = 1; attempt <= 3; attempt++) {
@@ -56,12 +56,7 @@ export async function downloadPostal(dir: string, fetchZip = fetch) {
       }
       console.log(`${source.file}: ${rows} rows`);
     }
-    for (const { file } of sources) {
-      await rename(join(stage, file), join(dir, file));
-    }
-  } finally {
-    await rm(stage, { recursive: true, force: true });
-  }
+  });
 }
 
 if (
