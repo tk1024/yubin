@@ -57,6 +57,10 @@ describe("住所辞書の生成から検索まで", () => {
       ["富山県射水市晴海台", "prefix"],
     ]);
     expect(hasMore).toBe(false);
+    expect(search("晴海", { limit: 3 })).toEqual({
+      items: items.slice(0, 3),
+      hasMore: true,
+    });
     expect(search("晴海", { offset: 2, limit: 2 })).toEqual({
       items: items.slice(2, 4),
       hasMore: true,
