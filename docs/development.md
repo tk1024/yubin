@@ -4,7 +4,7 @@
 
 ## CI と同じ環境で検証する
 
-Node.js は `.nvmrc`、pnpm は `package.json` の `packageManager` で指定した版を使います。以下は nvm と Corepack を使う例です。[actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12) を事前にインストールしてください。
+Node.js は `.nvmrc`、pnpm は `package.json` の `packageManager` で指定した版を使います。以下は nvm と Corepack を使う例です。[actionlint](https://github.com/rhysd/actionlint/releases) は、`.github/workflows/ci.yml` の `ACTIONLINT_VERSION` で指定した版を事前にインストールしてください。
 
 ```sh
 nvm install
@@ -16,15 +16,13 @@ pnpm download:data
 pnpm build:data
 pnpm typecheck
 pnpm test
-pnpm build
+pnpm exec playwright install --only-shell chromium
+pnpm test:playground
 pnpm check:package
 pnpm exec knip
-pnpm build:playground
-pnpm exec playwright install --only-shell chromium
-node --test --test-timeout=15000 scripts/test-playground.mjs
 ```
 
-Knip は配布用の辞書への参照も調べるため、ビルド後に実行します。公開 API は `build.config.ts` から検出し、Playground の入口と単独で実行するベンチマークは `knip.json` に記載しています。
+Knip は配布用の辞書への参照も調べるため、ビルドを含む `pnpm test:playground` の後に実行します。公開 API は `build.config.ts` から検出し、Playground の入口と単独で実行するベンチマークは `knip.json` に記載しています。
 
 ## バンドルサイズの測定
 
