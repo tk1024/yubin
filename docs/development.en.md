@@ -22,6 +22,18 @@ The build compresses the data with DEFLATE and packages the dictionaries in `dis
 
 Postal code lookup decompresses a group of business names only when the code matches a business in that group. Reverse lookup references addresses in the nationwide and supplemental indexes by ID. Always use files from the same build.
 
+### Checking the npm package
+
+`pnpm build:data` generates the dictionaries above from the Japan Post CSV files fetched by `pnpm download:data` and a snapshot of the Digital Agency’s town register. See [sources and terms](../DATA-LICENSES.md), [CSV checksums](../postal-data.json) and [snapshot metadata](../snapshots/towns.json).
+
+Run `pnpm check:package` after `pnpm build`. CI runs the same checks.
+
+- The script compares the code, declarations and dictionaries in the `npm pack` tarball with the local build and checks that it includes the data manifest and licensing information. To verify an existing tarball from the same build, run `pnpm check:package ./yubin-x.y.z.tgz`.
+- publint and Are the Types Wrong? check package metadata and type resolution for all five entry points.
+- A 64 KiB limit per JavaScript file helps catch accidental embedding of large dictionaries in code.
+
+After publication, select the new version on [Socket](https://socket.dev/npm/package/yubin) and check for obfuscation alerts. Version 0.2.5 embedded compressed address data as Base64 in JavaScript. If an alert persists, compare the flagged file with the source used for the release. If the evidence indicates a false positive, include the version, file and build steps in a [report to Socket](https://docs.socket.dev/docs/socket-firewall-free).
+
 ### Updating the nationwide town and locality register
 
 Regular builds use the `snapshots/towns.jsonl.br` file checked into Git. Geographic restrictions prevent GitHub Actions runners outside Japan from downloading the official ZIP file, so updates to the register run separately from daily Japan Post updates.

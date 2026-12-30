@@ -12,7 +12,12 @@ for (const load of [require, (path) => import(path)]) {
   const { getAddress } = await load("yubin");
   const { getAddress: getLiteAddress } = await load("yubin/lite");
   const { suggest } = await load("yubin/suggest");
-  const { getPostalCode } = await load("yubin/reverse");
+  const { getPostalCode, resolvePostalCode } = await load("yubin/reverse");
+  const { normalizeAddressInput, normalizePostalCode } =
+    await load("yubin/normalize");
+  assert.equal(normalizePostalCode("〒１５０-０００１"), "1500001");
+  assert.equal(normalizeAddressInput(" 神宮前１－２ "), "神宮前1-2");
+  assert.equal(resolvePostalCode("中央区晴海").postalCode, "1040053");
   const { prefectureKana, cityKana, townKana, ...standard } =
     getAddress("1500001");
   assert.equal(standard.town, "神宮前");

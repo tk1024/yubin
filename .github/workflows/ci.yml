@@ -65,6 +65,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Check npm package
+        run: pnpm check:package
+
       - name: Build Playground
         run: pnpm build:playground
 
