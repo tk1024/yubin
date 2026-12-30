@@ -18,7 +18,6 @@ vi.mock("node:fs", async (importOriginal) => {
 
 const snapshot = "towns.jsonl.br";
 const manifest = "towns.json";
-const files = [snapshot, manifest];
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), "yubin-stage-"));
@@ -86,9 +85,10 @@ it("巻き戻しが失敗した後は退避を維持し、次の更新を開始�
     errors: [new Error("switch failed"), new Error("rollback failed")],
   });
   await expect(update(3)).rejects.toThrow(stage);
-  for (const [i, file] of files.entries()) {
-    expect(readFileSync(join(stage, `${file}.previous`))).toEqual(
-      i === 0 ? Buffer.of(1) : Buffer.from('{"version":1}'),
-    );
-  }
+  expect(readFileSync(join(stage, `${snapshot}.previous`))).toEqual(
+    Buffer.of(1),
+  );
+  expect(readFileSync(join(stage, `${manifest}.previous`), "utf8")).toBe(
+    '{"version":1}',
+  );
 });

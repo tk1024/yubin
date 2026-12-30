@@ -139,3 +139,8 @@ pnpm playground
 `pnpm build:playground` は GitHub Pages 用の静的サイトを `playground/dist/` に生成します。CI（`.github/workflows/ci.yml`）では、`test` ジョブで辞書を一度だけ生成し、同じ辞書で型チェック、テスト、ライブラリとサイトのビルドを実行します。
 
 Pages の配信元に GitHub Actions を設定すると、`main` へのプッシュ時に `lint` と `test` の両方が成功した場合だけ、その実行でビルドしたサイトを配信します。手動で再配信するには GitHub Actions の「CI」から「Run workflow」で `main` を選びます。PR では配信しません。
+
+### 取得データの更新が中断した場合
+
+更新中に使うディレクトリは日本郵便が `raw/.postal-update/`、アドレス・ベース・レジストリが `raw/.abr-update/`、町字スナップショットが `snapshots/.towns-update/` です。
+更新処理が動いていないことを確認し、残ったディレクトリを別名で保管してください。`.previous` は更新前のファイルです。退避前のファイルが親ディレクトリに残ることもあります。新旧のファイルを混ぜず、更新前の一式を復元するか、同じ入力から一式を再生成してから辞書をビルドしてください。
