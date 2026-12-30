@@ -1,16 +1,16 @@
 import { useLayoutEffect, useRef } from "react";
-import { type Address, normalizePostalCode } from "yubin";
+import type { Address } from "yubin";
 import type { LiteAddress } from "yubin/lite";
+import { normalizePostalCode } from "yubin/normalize";
 import type { PostalCodeResult } from "yubin/reverse";
 import { highlightCode } from "./highlight";
 import type { Mode, SearchResult } from "./search";
 
-type Copy = (text: string) => void;
 type Actions = {
   disabled: boolean;
   select: (mode: Mode, input: string) => void;
   goToPage: (offset: number) => void;
-  copy: Copy;
+  copy: (text: string) => void;
 };
 
 export function Icon({ name }: { name: string }) {
@@ -36,11 +36,11 @@ export function Editor({
   code,
   json,
   copy,
+  disabled,
 }: {
   code: string;
   json: string;
-  copy: Copy;
-}) {
+} & Pick<Actions, "copy" | "disabled">) {
   return (
     <section className="panel editor" aria-label="サンプルコードと実行結果">
       <div className="row bar">
@@ -48,7 +48,12 @@ export function Editor({
           <Icon name="code" />
           サンプルコード
         </h2>
-        <button type="button" data-copy="snippet" onClick={() => copy(code)}>
+        <button
+          type="button"
+          data-copy="snippet"
+          disabled={disabled}
+          onClick={() => copy(code)}
+        >
           <Icon name="copy" />
           コピー
         </button>
@@ -64,7 +69,7 @@ export function Editor({
         <button
           type="button"
           data-copy="json"
-          disabled={!json}
+          disabled={disabled || !json}
           onClick={() => copy(json)}
         >
           <Icon name="copy" />

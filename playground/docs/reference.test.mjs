@@ -1,11 +1,7 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
-import { planSearch } from "../search";
+import { describe, expect, it } from "vitest";
+import { parseHash, planSearch } from "../search";
 import { renderReference } from "./reference.mjs";
-
-// パッケージのビルド前にも検索プランを検証する。
-vi.mock("yubin", () => import("../../src/index"));
-vi.mock("yubin/lite", () => import("../../src/lite"));
 
 function source(suffix) {
   return ["README", "docs/api"]
@@ -47,9 +43,8 @@ describe.each([
       /<a class="demo" href="([^"]+)">([^<]+)<\/a>/,
     );
     expect(href).toBe(`${root}#${mode}`);
-    const hash = href.split("#")[1];
-    const lite = hash === "lite";
-    const search = planSearch(lite ? "postal" : hash, "", lite, 0);
+    const demo = parseHash(href.slice(root.length));
+    const search = planSearch(demo.mode, "", demo.lite, 0);
     expect(search.name).toBe(id === "reverse" ? "resolvePostalCode" : name);
     expect(search.path === "yubin/lite").toBe(id === "lite");
     if (search.name !== name) expect(label).toContain(search.name);
