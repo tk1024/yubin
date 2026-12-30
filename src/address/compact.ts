@@ -3,8 +3,7 @@ import { normalizeAddressInput } from "../normalize";
 import { readVarints } from "../varint";
 import { ranges } from "./front-coded";
 import { decodeSuffixes } from "./suffixes";
-
-export const fields = ["prefecture", "county", "city", "ward", "town"] as const;
+import { fields } from "./suggest-types";
 
 // 住所ID順で町域が連続する区間ごとに、親を含まない検索キーの順にIDをつなぐ。
 // 同じ並びが「市区町村＋町域」などのキーでも繰り返される。例外は差分で保存する。

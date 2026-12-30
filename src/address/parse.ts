@@ -2,7 +2,7 @@ import { normalizeAddressInput } from "../normalize";
 import { nationalIndex } from "./national";
 import { numberLength } from "./number";
 import { ruleId } from "./rules";
-import type { SuggestItem } from "./search";
+import type { SuggestItem } from "./suggest-types";
 
 type Index = typeof nationalIndex;
 

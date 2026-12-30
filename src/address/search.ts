@@ -1,20 +1,12 @@
 import { normalizeAddressInput } from "../normalize";
-import { decodeAddressIndex, fields } from "./compact";
+import { decodeAddressIndex } from "./compact";
 import type { Search } from "./front-coded";
-
-export type SuggestLevel = (typeof fields)[number];
-export type SuggestItem = Record<SuggestLevel, string> & {
-  address: string;
-  level: SuggestLevel;
-  match: "exact" | "prefix";
-};
-export type SuggestOptions = {
-  /** 先頭から読み飛ばす件数。既定は0。 */
-  offset?: number;
-  /** 取得する最大件数。既定は20。 */
-  limit?: number;
-};
-export type SuggestResult = { items: SuggestItem[]; hasMore: boolean };
+import {
+  fields,
+  type SuggestItem,
+  type SuggestOptions,
+  type SuggestResult,
+} from "./suggest-types";
 
 // キー単位の検索範囲を、完全一致・前方一致の境界を含む候補列の範囲へ変換する。
 export function postingRange(search: Search, postings: Uint32Array, q: string) {
