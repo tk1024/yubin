@@ -16,7 +16,7 @@ type Actions = {
 export function Icon({ name }: { name: string }) {
   return (
     <svg aria-hidden="true">
-      <use href={"#" + name} />
+      <use href={`#${name}`} />
     </svg>
   );
 }
@@ -24,9 +24,10 @@ export function Icon({ name }: { name: string }) {
 function Code({ id, text }: { id: string; text: string }) {
   const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    const node = ref.current!;
+    const node = ref.current;
+    if (!node) return;
     highlightCode(node, text);
-    node.parentElement!.scrollTo(0, 0);
+    node.parentElement?.scrollTo(0, 0);
   }, [text]);
   return <code id={id} ref={ref} />;
 }
@@ -47,7 +48,7 @@ export function Editor({
           <Icon name="code" />
           サンプルコード
         </h2>
-        <button data-copy="snippet" onClick={() => copy(code)}>
+        <button type="button" data-copy="snippet" onClick={() => copy(code)}>
           <Icon name="copy" />
           コピー
         </button>
@@ -60,11 +61,17 @@ export function Editor({
           <span className="braces">{"{ }"}</span>実行結果{" "}
           <span className="tag">JSON</span>
         </h2>
-        <button data-copy="json" disabled={!json} onClick={() => copy(json)}>
+        <button
+          type="button"
+          data-copy="json"
+          disabled={!json}
+          onClick={() => copy(json)}
+        >
           <Icon name="copy" />
           コピー
         </button>
       </div>
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: キーボードだけでも長い JSON をスクロールできるようにする。 */}
       <pre id="response" tabIndex={0}>
         <Code id="json" text={json} />
       </pre>
@@ -166,7 +173,7 @@ function Forward({
   );
 }
 
-const postal = (s: string) => s.slice(0, 3) + "-" + s.slice(3);
+const postal = (s: string) => `${s.slice(0, 3)}-${s.slice(3)}`;
 function Reverse({
   result,
   select,
@@ -186,7 +193,7 @@ function Reverse({
       <>
         <Summary
           symbol="mail"
-          title={"〒" + number}
+          title={`〒${number}`}
           reading={first.address}
           copyText={number}
           copy={copy}
@@ -207,10 +214,11 @@ function Reverse({
           : "複数の郵便番号が該当します。候補を選ぶと住所を確認できます。"}
       </p>
       <div className="choices">
-        {result.candidates.map((c, i) => (
+        {result.candidates.map((c, index) => (
           <button
             type="button"
-            key={i}
+            // biome-ignore lint/suspicious/noArrayIndexKey: 同一内容の候補もあり、検索ごとに一覧全体を置き換える。
+            key={index}
             className="choice"
             disabled={disabled}
             onClick={() => select("postal", postal(c.postalCode))}

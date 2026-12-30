@@ -26,11 +26,12 @@ function selectNumberRules(rules: Rule[], number: string) {
       continue;
     }
     const hit = matchesNumber(condition, number);
-    if (hit === undefined) return;
+    if (hit === undefined) return undefined;
     if (hit) matches.push(rule);
   }
   if (matches.length) return matches;
   if (fallback.length < rules.length && fallback.length) return fallback;
+  return undefined;
 }
 
 function collectCandidates(towns: Town[], number: string, floor?: string) {

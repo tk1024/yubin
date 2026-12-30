@@ -14,8 +14,8 @@ export function joAlias(town: string): string | undefined {
     /([〇零一二三四五六七八九十百千万0-9０-９]+)(条[東西南北]?)$/.exec(town);
   if (!match) return undefined;
   const value = joNumbers.get(match[1]);
-  if (value !== undefined)
-    return `${town.slice(0, match.index)}${value}${match[2]}`;
+  if (value === undefined) return undefined;
+  return `${town.slice(0, match.index)}${value}${match[2]}`;
 }
 
 // 日本郵便の「１条〜３条」「１〜１２線」のような単一範囲だけを展開する。

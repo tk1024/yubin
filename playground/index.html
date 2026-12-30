@@ -25,8 +25,8 @@
 <header><div class="wrap top">
   <a class="brand" href="./"><img width="34" height="34" alt="" src="./logo.svg">yubin</a>
   <nav>
-    <a href="./docs/"><svg><use href="#book"/></svg>ドキュメント</a>
-    <a href="https://github.com/tk1024/yubin" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 .8a11.5 11.5 0 0 0-3.64 22.4c.57.1.78-.25.78-.55v-2.14c-3.2.69-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.77 1.18 1.77 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.15-1.18 3.15-1.18.63 1.58.24 2.75.12 3.04a4.42 4.42 0 0 1 1.17 3.09c0 4.41-2.68 5.38-5.24 5.67.42.36.78 1.06.78 2.14v3.16c0 .3.21.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></svg>GitHub</a>
+    <a href="./docs/"><svg aria-hidden="true"><use href="#book"/></svg>ドキュメント</a>
+    <a href="https://github.com/tk1024/yubin" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M12 .8a11.5 11.5 0 0 0-3.64 22.4c.57.1.78-.25.78-.55v-2.14c-3.2.69-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.77 1.18 1.77 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.15-1.18 3.15-1.18.63 1.58.24 2.75.12 3.04a4.42 4.42 0 0 1 1.17 3.09c0 4.41-2.68 5.38-5.24 5.67.42.36.78 1.06.78 2.14v3.16c0 .3.21.66.79.55A11.5 11.5 0 0 0 12 .8Z"/></svg>GitHub</a>
   </nav>
 </div></header>
 <main class="wrap">
@@ -35,16 +35,16 @@
     <img src="./town.svg" alt="">
   </div>
   <div id="playground"></div>
-  <p class="private"><svg><use href="#shield"/></svg>検索はブラウザ内で完結し、入力内容は外部へ送信されません。</p>
+  <p class="private"><svg aria-hidden="true"><use href="#shield"/></svg>検索はブラウザ内で完結し、入力内容は外部へ送信されません。</p>
   <noscript>検索するには JavaScript を有効にしてください。</noscript>
 </main>
-<footer class="wrap"><span>yubin · MIT License</span><button id="credits">データの出典・ライセンス</button></footer>
+<footer class="wrap"><span>yubin · MIT License</span><button type="button" id="credits">データの出典・ライセンス</button></footer>
 <dialog aria-labelledby="credit-title">
   <form method="dialog"><h2 id="credit-title">データの出典・ライセンス</h2>
   <p>yubin が日本郵便株式会社の<a href="https://www.post.japanpost.jp/service/search/zipcode/download/utf-readme.html">郵便番号データ</a>と<a href="https://www.post.japanpost.jp/service/search/zipcode/download/office/readme.html">大口事業所個別番号データ</a>を集約・圧縮しています。</p>
   <p>デジタル庁の<a href="https://dataset.address-br.digital.go.jp/datasets/b80e77a0e2d24e5692be4af885eb3de7/about">全国 町字マスター</a>（<a href="https://creativecommons.org/licenses/by/4.0/deed.ja">CC BY 4.0</a>、<a href="https://www.digital.go.jp/policies/base_registry_address_tos">ABR 利用規約</a>）から yubin が廃止行を除き、住所の抽出・集約、正規化、圧縮を行いました。</p>
   <p><a href="https://github.com/tk1024/yubin/blob/main/DATA-LICENSES.md">利用条件の詳細</a> · <a href="./licenses.txt">ソフトウェアライセンス</a></p>
-  <button class="submit">閉じる</button></form>
+  <button type="submit" class="submit">閉じる</button></form>
 </dialog>
 <script type="module" src="./main.tsx"></script>
 </body></html>
