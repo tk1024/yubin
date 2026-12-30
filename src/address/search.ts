@@ -20,7 +20,7 @@ export function postingRange(search: Search, postings: Uint32Array, q: string) {
 
 function decode(bytes: Uint8Array) {
   const { search, displayId, addressAt, lengths, postings } =
-    decodeAddressIndex(bytes);
+    decodeAddressIndex(bytes, { lazy: true });
 
   function item(id: number, exact: boolean): SuggestItem {
     const address = addressAt(id);

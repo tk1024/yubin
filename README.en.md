@@ -61,12 +61,12 @@ suggest("中央区", { limit: 5 }).items;
 
 | Module | Minified | gzip |
 |---|---:|---:|
-| `yubin` | 2,197 KB | 1,650 KB |
-| `yubin/lite` | 1,447 KB | 1,086 KB |
+| `yubin` | 1,188 KB | 881 KB |
+| `yubin/lite` | 1,048 KB | 776 KB |
 | `yubin/normalize` | 504 B | 362 B |
-| `yubin/suggest` | 961 KB | 721 KB |
-| `yubin/reverse` | 2,251 KB | 1,690 KB |
-| All modules together | 3,799 KB | 2,853 KB |
+| `yubin/suggest` | 536 KB | 391 KB |
+| `yubin/reverse` | 1,347 KB | 1,000 KB |
+| All modules together | 2,097 KB | 1,563 KB |
 
 Approximate browser bundle sizes. Modules bundled together share a single copy of each dictionary.
 

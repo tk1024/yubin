@@ -7,7 +7,6 @@
         "scripts/benchmark/postal-db.mjs",
         "scripts/prepare-release.ts",
         "scripts/wait-for-publication.ts",
-        "scripts/zopfli-worker.cjs",
         "src/index.ts",
         "src/normalize.ts",
         "src/lite.ts",

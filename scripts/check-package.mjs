@@ -15,6 +15,7 @@ async function check(tarball) {
   const local = JSON.parse(readFileSync("package.json", "utf8"));
   assert.equal(manifest.name, "yubin");
   assert.equal(manifest.version, local.version);
+  assert.deepEqual(manifest.dependencies ?? {}, {});
   assert.deepEqual(manifest.exports, local.exports);
   assert.deepEqual(manifest.imports, local.imports);
   assert.deepEqual(Object.keys(manifest.exports).sort(), [
@@ -36,6 +37,13 @@ async function check(tarball) {
   }
   checkFile("postal-data.json");
   checkFile("DATA-LICENSES.md");
+  for (const ext of ["cjs", "mjs"]) {
+    const path = `dist/data/kotopack.${ext}`;
+    checkFile(path);
+    const decoder = new TextDecoder().decode(contents.get(`package/${path}`));
+    assert.match(decoder, /Brotli Authors/);
+    assert.match(decoder, /Permission is hereby granted/);
+  }
   for (const dict of ["chunks", "kana", "offices", "address", "reverse"]) {
     checkFile(`dist/data/${dict}.bin`);
   }

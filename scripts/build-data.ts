@@ -3,16 +3,17 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createOfficeTable } from "../src/address/office-table";
+import { createPostalBlocks } from "../src/postal-columns";
 import type { Address } from "../src/types";
-import { type TownSource, writeAddressIndex } from "./build-address-index";
-import { compressChunks, withCompression } from "./compress-data";
+import { buildAddressData, type TownSource } from "./build-address-index";
 import { officeData } from "./office-data";
+import { packKana } from "./pack-kana";
 import { packPostalChunks } from "./pack-postal-chunk";
 import { readJigyosyo, readKenAll } from "./postal-rows";
 import { stageDictionaries } from "./stage-dictionaries";
-import { packChunks, writeDictionary } from "./write-dictionary";
+import { writeDictionaries } from "./write-dictionary";
 
-async function writePostalData(raw: string, dir: string) {
+function postalData(raw: string) {
   // 順引きでは標準の先頭行を採用し、事業所の番号を優先する。
   const merged = new Map<string, Address>();
   for (const entry of readKenAll(raw)) {
@@ -24,20 +25,13 @@ async function writePostalData(raw: string, dir: string) {
   console.log(`Total merged entries: ${merged.size}`);
 
   const offices = officeData(raw);
-  const table = createOfficeTable((key) => offices[Number(key)]);
-  const { chunks, kana } = packPostalChunks(merged.values(), table.lookup);
-  const [packedOffices, packedChunks, packedKana] = await withCompression(
-    (compress) =>
-      Promise.all([
-        compressChunks(offices, compress),
-        compressChunks(chunks, compress),
-        compressChunks(kana, compress),
-      ]),
+  const { lookup } = createOfficeTable(() => offices);
+  const { chunks, kana } = packPostalChunks(merged.values(), lookup);
+  const readings = packKana(
+    kana,
+    createPostalBlocks(() => chunks),
+    lookup,
   );
-  writeDictionary(dir, "offices", packChunks(packedOffices));
-  writeDictionary(dir, "kana", packChunks(packedKana));
-  const bytes = packChunks(packedChunks);
-  writeDictionary(dir, "chunks", bytes);
 
   // Stable metadata can be compared even though generated chunks are ignored.
   const sources = ["utf_ken_all.csv", "JIGYOSYO.CSV"].map((file) => ({
@@ -46,21 +40,18 @@ async function writePostalData(raw: string, dir: string) {
       .update(readFileSync(join(raw, file)))
       .digest("hex"),
   }));
-  console.log(
-    "chunks.bin",
-    bytes.length,
-    "bytes",
-    Object.keys(chunks).length,
-    "chunks",
-  );
-  return { sources, entries: merged.size };
+  return {
+    data: { offices, chunks, kana: readings },
+    manifest: { sources, entries: merged.size },
+  };
 }
 
 export async function buildData(root: string, source: TownSource) {
   const raw = join(root, "raw");
   await stageDictionaries(root, async (dir) => {
-    const manifest = await writePostalData(raw, dir);
-    await writeAddressIndex(raw, dir, source);
+    const { data, manifest } = postalData(raw);
+    const index = await buildAddressData(raw, source);
+    await writeDictionaries(dir, { ...data, ...index });
     return manifest;
   });
 }

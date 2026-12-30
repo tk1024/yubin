@@ -9,6 +9,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assert, expect, it, onTestFinished, vi } from "vitest";
@@ -16,23 +17,23 @@ import { createOfficeTable } from "../../src/address/office-table";
 import { decodeRules } from "../../src/address/rules";
 import { createAddressSearch } from "../../src/address/search";
 import { chunkReader } from "../../src/dictionary";
-import { createPostalBlocks, createPostalTable } from "../../src/parse-chunk";
+import { createKanaReader } from "../../src/kana";
+import { createPostalTable } from "../../src/parse-chunk";
+import { createPostalBlocks } from "../../src/postal-columns";
 import { buildData } from "../build-data";
 import { townUrl } from "../download-abr";
 import { stageDictionaries } from "../stage-dictionaries";
 import { packTowns } from "../town-snapshot";
-import { writeDictionary } from "../write-dictionary";
+import { dictionaries as names } from "../write-dictionary";
 
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
   return {
     ...fs,
     renameSync: vi.fn(fs.renameSync),
-    writeFileSync: vi.fn(fs.writeFileSync),
   };
 });
 
-const names = ["chunks", "kana", "offices", "address", "reverse"];
 const manifest = {
   entries: 1,
   sources: ["utf_ken_all.csv", "JIGYOSYO.CSV"].map((file) => ({
@@ -42,7 +43,12 @@ const manifest = {
 };
 
 async function generate(dir: string) {
-  for (const name of names) writeDictionary(dir, name, Uint8Array.of(1));
+  for (const name of names) {
+    for (const ext of ["bin", "cjs", "mjs", "d.cts"])
+      writeFileSync(join(dir, `${name}.${ext}`), Uint8Array.of(1));
+  }
+  for (const ext of ["cjs", "mjs"])
+    writeFileSync(join(dir, `kotopack.${ext}`), "decoder");
   return manifest;
 }
 
@@ -92,20 +98,13 @@ function writePostalCsv(raw: string) {
 it.each([
   true,
   false,
-])("後半で町字の読み込みに失敗しても先に生成した辞書を反映しない（既存 %s）", async (existing) => {
+])("町字の読み込みに失敗しても既存の辞書と取得記録を維持する（既存 %s）", async (existing) => {
   const { root, raw, unchanged } = setup(existing);
   writePostalCsv(raw);
   writeFileSync(join(raw, "addresses.jsonl"), "");
-  vi.mocked(writeFileSync).mockClear();
   await expect(buildData(root, "json")).rejects.toThrow(
     "empty address dictionary",
   );
-  const written = vi.mocked(writeFileSync).mock.calls.map(([file]) => file);
-  for (const name of ["chunks", "kana", "offices"]) {
-    expect(written).toContain(
-      join(raw, ".dictionary-build", "next", `${name}.bin`),
-    );
-  }
   unchanged();
 });
 
@@ -129,15 +128,19 @@ it.each([
   unchanged();
 });
 
-it("ローダーが欠けたら反映せず、再実行で一式を更新する", async () => {
+it.each([
+  "reverse.mjs",
+  "kotopack.cjs",
+  "kotopack.mjs",
+])("%s が欠けたら反映せず、再実行で一式を更新する", async (missing) => {
   const { root, dir, record, unchanged } = setup(true);
   await expect(
     stageDictionaries(root, async (next) => {
       const result = await generate(next);
-      rmSync(join(next, "reverse.mjs"));
+      rmSync(join(next, missing));
       return result;
     }),
-  ).rejects.toThrow(/reverse.mjs/);
+  ).rejects.toThrow(missing);
   unchanged();
   writeFileSync(join(dir, "other"), "keep");
   await stageDictionaries(root, generate);
@@ -219,21 +222,31 @@ it("スナップショットと中間データから同じ5辞書と取得記録
     entries: 2,
     sources,
   });
-  const chunks = (name: string) => chunkReader(() => read(name));
-  const offices = createOfficeTable(chunks("offices"));
+  const from = createRequire(join(dir, "test.cjs"));
+  const load = (name: string): (() => Uint8Array) => from(`./${name}.cjs`).load;
+  const offices = createOfficeTable(load("offices"));
+  const blocks = createPostalBlocks(load("chunks"));
   const lookup = createPostalTable(
-    createPostalBlocks(chunks("chunks")),
+    blocks,
     offices.lookup,
-    chunks("kana"),
+    createKanaReader(load("kana"), blocks, offices.lookup),
   );
   expect(lookup("6040094")).toMatchObject({
     town: "亀屋町",
     townKana: "カメヤチョウ",
   });
   expect(lookup("6049999")).toMatchObject({ companyName: "郵便局" });
-  const index = createAddressSearch(read("address"));
-  const reverse = chunks("reverse")("京都府");
+  const index = createAddressSearch(load("address"));
+  const reverse = chunkReader(load("reverse"))("京都府");
   assert.isDefined(reverse);
   const rules = decodeRules(reverse, index.getDictionary().addressAt);
   expect(rules.get("京都府京都市中京区亀屋町")?.[0][0]).toBe("6040094");
+
+  // 別ビルドや破損した同じ長さのファイルを辞書として解釈しない。
+  for (const name of names) {
+    const bytes = read(name);
+    bytes[0] ^= 1;
+    writeFileSync(join(dir, `${name}.bin`), bytes);
+    expect(load(name)).toThrow("Wrong dictionary block");
+  }
 });

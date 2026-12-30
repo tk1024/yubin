@@ -1,13 +1,80 @@
 import { deepStrictEqual } from "node:assert";
-import { deflateSync } from "fflate";
 import type { PostalRule } from "../src/address/condition";
-import { decodeRules } from "../src/address/rules";
+import {
+  createPrefixGroups,
+  decodeRules,
+  PREFIX_WINDOW,
+} from "../src/address/rules";
 import { normalizeAddressInput } from "../src/normalize";
 import { writeVarint } from "./varint";
 
-// ID と郵便番号の順序は単調でないので、差分の符号を最下位ビットに持たせる。
 function zigzag(delta: number) {
   return (delta << 1) ^ (delta >> 31);
+}
+
+type AddressIds = Map<string, [source: number, id: number] | null>;
+
+function packBlock(block: Map<string, PostalRule[]>, ids: AddressIds) {
+  // 全国・補助のそれぞれでIDを昇順にすると、多くの差分が1になる。
+  // 単一の住所IDで表せない場合だけ、例外として表記を保存する。
+  const groups: [id: number, rules: PostalRule[]][][] = [[], []];
+  const exceptions = new Map<string, PostalRule[]>();
+  for (const [address, rules] of block) {
+    const ref = ids.get(address);
+    if (ref) groups[ref[0]].push([ref[1], rules]);
+    else exceptions.set(address, rules);
+  }
+  const numbers: number[] = [];
+  const rows: PostalRule[][] = [];
+  for (const group of groups) {
+    group.sort(([a], [b]) => a - b);
+    writeVarint(numbers, group.length);
+    let previous = 0;
+    for (const [id, rules] of group) {
+      writeVarint(numbers, id - previous);
+      previous = id;
+      rows.push(rules);
+    }
+  }
+  for (const rules of exceptions.values()) rows.push(rules);
+  for (const rules of rows) writeVarint(numbers, rules.length);
+
+  const suffixes = createPrefixGroups();
+  const { recent } = suffixes;
+  const conditions = new Map([["", 0]]);
+  const attributes: number[] = [];
+  for (const rules of rows) {
+    for (const [postalCode, condition, matched] of rules) {
+      const code = Number(postalCode);
+      const prefix = Math.floor(code / 100);
+      // 上5桁は直近の出現位置か直前との差。下2桁は同じ上5桁のものをまとめる。
+      const index = recent.indexOf(prefix);
+      const value =
+        index >= 0 ? index : PREFIX_WINDOW + zigzag(prefix - (recent[0] ?? 0));
+      writeVarint(numbers, value);
+      suffixes.add(value, code % 100);
+
+      const id = conditions.get(condition) ?? conditions.size;
+      conditions.set(condition, id);
+      attributes.push((id << 1) | (matched ?? 0));
+    }
+  }
+  for (const group of suffixes.groups.values()) {
+    for (const suffix of group) writeVarint(numbers, suffix);
+  }
+  for (const attr of attributes) writeVarint(numbers, attr);
+
+  const header = Buffer.alloc(4);
+  header.writeUInt32LE(4 + numbers.length);
+  const strings = JSON.stringify([
+    [...conditions.keys()],
+    [...exceptions.keys()],
+  ]);
+  return Buffer.concat([
+    header,
+    Buffer.from(numbers),
+    Buffer.from(strings, "utf16le"),
+  ]);
 }
 
 export function packRules(
@@ -15,7 +82,7 @@ export function packRules(
   national: string[],
   supplement: string[],
 ) {
-  const ids = new Map<string, [source: number, id: number] | null>();
+  const ids: AddressIds = new Map();
   [national, supplement].forEach((addresses, source) => {
     addresses.forEach((address, id) => {
       const key = normalizeAddressInput(address);
@@ -26,55 +93,15 @@ export function packRules(
 
   const chunks: Record<string, Uint8Array> = {};
   for (const [prefecture, block] of blocks) {
-    const sources: number[] = [],
-      deltas: number[] = [],
-      counts: number[] = [];
-    const codes: number[] = [],
-      attributes: number[] = [];
-    const exceptions: string[] = [];
-    const conditions = new Map([["", 0]]);
-    const previous = [0, 0, 0];
-    let code = 0;
-    for (const [address, rules] of block) {
-      // 単一の住所IDで表せない場合だけ表記を保存する。
-      const [source, id] = ids.get(address) ?? [
-        2,
-        exceptions.push(address) - 1,
-      ];
-      sources.push(source);
-      deltas.push(zigzag(id - previous[source]));
-      previous[source] = id;
-      counts.push(rules.length);
-      for (const [postalCode, condition, matched] of rules) {
-        codes.push(zigzag(Number(postalCode) - code));
-        code = Number(postalCode);
-        const index = conditions.get(condition) ?? conditions.size;
-        conditions.set(condition, index);
-        attributes.push((index << 1) | (matched ?? 0));
-      }
-    }
-
-    const numbers: number[] = [];
-    for (const column of [sources, deltas, counts, codes, attributes]) {
-      writeVarint(numbers, column.length);
-      for (const value of column) writeVarint(numbers, value);
-    }
-    const strings = Buffer.from(
-      JSON.stringify([[...conditions.keys()], exceptions]),
-      "utf16le",
-    );
-    const bytes = new Uint8Array(4 + numbers.length + strings.length);
-    new DataView(bytes.buffer).setUint32(0, 4 + numbers.length, true);
-    bytes.set(numbers, 4);
-    bytes.set(strings, 4 + numbers.length);
-    const packed = deflateSync(bytes);
+    const bytes = packBlock(block, ids);
     const restored = decodeRules(
-      packed,
+      bytes,
       (id) => national[id],
       (id) => supplement[id],
     );
-    deepStrictEqual([...restored], [...block]);
-    chunks[prefecture] = packed;
+    // 住所の格納順に依存せず、各住所内では候補の順序と重複も照合する。
+    deepStrictEqual(restored, block);
+    chunks[prefecture] = bytes;
   }
   return chunks;
 }

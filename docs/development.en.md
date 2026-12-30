@@ -48,7 +48,7 @@ Check Node.js, OS, CPU and the data identifiers (the first 12 SHA-256 digits of 
 
 ## Dictionary structure and updates
 
-The build compresses the data with DEFLATE and packages the dictionaries in `dist/data/`. ESM and CommonJS share the same files.
+yubin removes repeated address and postal code data, then uses [Kotopack](https://github.com/tk1024/kotopack) to compress each dictionary with Brotli quality 11. The ESM and CommonJS builds share five binary files in `dist/data/`. Each module format includes its own JavaScript decoder. Applications need no separate Kotopack installation.
 
 ### Binary dictionaries
 
@@ -56,11 +56,13 @@ The build compresses the data with DEFLATE and packages the dictionaries in `dis
 |---|---|---|
 | `chunks.bin` | Records grouped by the first two digits of the postal code, plus a dictionary of municipality names and common town names | Postal code lookup |
 | `kana.bin` | Kana readings of prefecture, municipality, town, and business names | Standard postal code lookup |
-| `offices.bin` | Business names and addresses grouped by name length | Postal code lookup and reverse lookup |
+| `offices.bin` | Business names, addresses, postal codes and aliases in CSV order | Postal code lookup and reverse lookup |
 | `address.bin` | Nationwide addresses and search index | Suggestions and reverse lookup |
 | `reverse.bin` | Postal codes and matching conditions by prefecture, plus a supplemental address index | Reverse lookup |
 
-Postal code lookup decompresses a group of business names only when the code matches a business in that group. Reverse lookup references addresses in the nationwide and supplemental indexes by ID. Always use files from the same build.
+Each dictionary decompresses on first use. Postal code lookup reconstructs rows for the region matching the first two digits. Standard addresses do not load the business dictionary. The first business lookup reconstructs all business rows. The code and name indexes are built separately as needed.
+
+Suggestions and reverse lookup reconstruct search keys from the address hierarchy and sort candidates for each initial character on first use. Reverse lookup references addresses in the nationwide and supplemental indexes by ID. Always use dictionaries and decoders from the same build.
 
 ### Checking the npm package
 
@@ -131,9 +133,15 @@ pnpm typecheck && pnpm test && pnpm build
 
 `build:data` verifies the compressed locality snapshot’s SHA-256 hash and record count, then builds the dictionaries for postal code lookup, suggestions, and reverse lookup. It records SHA-256 hashes and record counts for both Japan Post files in `postal-data.json`. The npm package includes this file so you can check which data it contains.
 
-For each dictionary, the build keeps the smaller output from standard DEFLATE and Zopfli with five iterations. For the nationwide and supplemental address ZIP archives, it compares individual entries and keeps the original archive if the rebuilt archive is larger. The build verifies that each dictionary decompresses to the same data as before recompression.
+### Fetching and verifying Kotopack
 
-The build uses the WebAssembly version of Zopfli as a development dependency with up to eight workers. Applications continue to decompress the dictionaries with `fflate`.
+On first use, `pnpm build:data` and `pnpm build:address-index` fetch the GitHub source archive for the commit pinned in [scripts/kotopack.ts](../scripts/kotopack.ts). The build caches the ZIP at `raw/kotopack-<commit SHA>.zip` and verifies its SHA-256 digest before every extraction. It compiles Kotopack with yubin’s TypeScript compiler, without installing Kotopack or running its package scripts.
+
+To update the pin, review the commit diff, compare the archive contents with that commit and update the commit SHA and ZIP digest together. A verification failure leaves the existing dictionaries intact. If GitHub regenerates the ZIP for the same commit, check its contents before updating the digest.
+
+The build checks addresses, readings and candidate order against the input data. It opens each dictionary with its distribution loader and compares the result byte for byte with the uncompressed data before replacing all five dictionaries and their decoders together.
+
+### Daily updates
 
 The daily update workflow in `.github/workflows/release.yml` runs at 09:23 JST.
 

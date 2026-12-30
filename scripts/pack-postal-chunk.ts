@@ -1,19 +1,18 @@
 import { deepStrictEqual } from "node:assert";
-import { deflateSync } from "fflate";
 import { type OfficeRow, officeKey } from "../src/address/office-key";
-import { createPostalBlocks, createPostalTable } from "../src/parse-chunk";
+import { createPostalTable } from "../src/parse-chunk";
+import { createPostalBlocks } from "../src/postal-columns";
 import * as format from "../src/postal-format";
 import type { Address, KenAllAddress } from "../src/types";
 import { createSuffixEncoder } from "./pack-suffixes";
 import { writeVarint } from "./varint";
 
-function json(value: unknown) {
-  return Buffer.from(JSON.stringify(value), "utf16le");
-}
-
-// JISコードが同じでも表記や読みが異なる場合は、その行の値を優先する。
-function cityDictionary(master: Map<string, format.City>) {
-  const values: (string | format.City)[] = [];
+// 表記や読みが異なる自治体は、同じJISコードでも別のIDを割り当てる。
+function cityDictionary(
+  master: Map<string, format.City>,
+  label: (s: string) => number,
+) {
+  const refs: number[] = [];
   const readings: string[] = [];
   const ids = new Map<string, number>();
   function intern(row: Address) {
@@ -23,20 +22,25 @@ function cityDictionary(master: Map<string, format.City>) {
     const key = JSON.stringify([...city, ...kana]);
     const id = ids.get(key);
     if (id !== undefined) return id;
-    ids.set(key, values.length);
+    ids.set(key, ids.size);
     readings.push(...kana);
     const canonical = master.get(row.jisCode);
-    const shared = canonical && city.every((s, i) => s === canonical[i]);
-    return values.push(shared ? row.jisCode : city) - 1;
+    if (canonical && city.every((s, i) => s === canonical[i])) {
+      writeVarint(refs, Number(row.jisCode) + 1);
+    } else {
+      writeVarint(refs, 0);
+      for (const s of city) writeVarint(refs, label(s));
+    }
+    return ids.size - 1;
   }
-  return { values, readings, intern };
+  return { refs, readings, intern };
 }
 
 function townKey(row: KenAllAddress) {
   return JSON.stringify([row.town, row.townKana]);
 }
 
-// 同一チャンク内の重複はdeflateが圧縮する。別チャンクで再利用できる文字数を優先する。
+// 読みも一致する町域のうち、異なる地域で再利用できる文字数を優先する。
 function commonTowns(groups: Map<string, Address[]>) {
   const stats = new Map<string, { row: KenAllAddress; count: number }>();
   for (const rows of groups.values()) {
@@ -62,7 +66,7 @@ function commonTowns(groups: Map<string, Address[]>) {
     .map(({ row }) => row);
 }
 
-function packKana(strings: string[], symbols: Map<string, number>) {
+function encodeReadings(strings: string[], symbols: Map<string, number>) {
   const kana: number[] = [];
   for (const s of strings) {
     for (let i = 0; i < s.length; i++) {
@@ -77,51 +81,98 @@ function packKana(strings: string[], symbols: Map<string, number>) {
     }
     kana.push(format.KANA_END);
   }
-  return deflateSync(Uint8Array.from(kana));
+  return Uint8Array.from(kana);
 }
 
-function oldCode(row: Address): format.OldCode {
-  if (row.oldPostalCode === `${row.postalCode.slice(0, 3)}  `)
-    return format.OLD_PREFIX_3;
-  if (row.oldPostalCode === row.postalCode.slice(0, 5))
-    return format.OLD_PREFIX_5;
-  return row.oldPostalCode;
+function townDelta(edits: number[], prev: string, town: string) {
+  let prefix = 0,
+    suffix = 0;
+  const min = Math.min(prev.length, town.length);
+  while (prefix < min && prev[prefix] === town[prefix]) prefix++;
+  while (
+    prefix + suffix < min &&
+    prev[prev.length - 1 - suffix] === town[town.length - 1 - suffix]
+  )
+    suffix++;
+  const length = town.length - prefix - suffix;
+  const { LITERAL_MAX, PREFIX_MAX, SUFFIX_MAX } = format;
+  const copied =
+    Math.min(prefix, PREFIX_MAX) +
+    (PREFIX_MAX + 1) * Math.min(suffix, SUFFIX_MAX);
+  writeVarint(
+    edits,
+    1 + Math.min(length, LITERAL_MAX) + (LITERAL_MAX + 1) * copied,
+  );
+  if (length >= LITERAL_MAX) writeVarint(edits, length - LITERAL_MAX);
+  if (prefix >= PREFIX_MAX) writeVarint(edits, prefix - PREFIX_MAX);
+  if (suffix >= SUFFIX_MAX) writeVarint(edits, suffix - SUFFIX_MAX);
+  return town.slice(prefix, town.length - suffix);
+}
+
+function labelLengths(labels: string[]) {
+  const lengths: number[] = [];
+  for (const label of labels) writeVarint(lengths, label.length);
+  return Uint8Array.from(lengths);
 }
 
 function packGroup(
   rows: Address[],
-  master: Map<string, format.City>,
   symbols: Map<string, number>,
   common: Map<string, number>,
+  master: Map<string, format.City>,
 ) {
-  const cities = cityDictionary(master);
-  const officeCities = cityDictionary(master);
-  const deltas: number[] = [],
-    oldCodes: format.OldCode[] = [],
+  // 標準形でない旧番号も、先頭のゼロや末尾の空白を含めそのまま保存する。
+  const labels = new Map<string, number>();
+  function label(s: string) {
+    const id = labels.get(s);
+    if (id !== undefined) return id;
+    labels.set(s, labels.size);
+    return labels.size - 1;
+  }
+  function oldCode(row: Address) {
+    if (row.oldPostalCode === `${row.postalCode.slice(0, 3)}  `)
+      return format.OLD_PREFIX_3;
+    if (row.oldPostalCode === row.postalCode.slice(0, 5))
+      return format.OLD_PREFIX_5;
+    return 2 + label(row.oldPostalCode);
+  }
+  const cities = cityDictionary(master, label);
+  const officeCities = cityDictionary(master, label);
+  const codes: number[] = [],
+    oldCodes: number[] = [],
     cityIds: number[] = [];
-  const towns: format.PostalText[2] = [],
+  const townEdits: number[] = [],
+    commonIds: number[] = [],
+    townText: string[] = [],
     townKana: string[] = [],
     flags: number[] = [];
-  const officeDeltas: number[] = [],
-    officeOldCodes: format.OldCode[] = [],
+  const officeCodes: number[] = [],
+    officeOldCodes: number[] = [],
     officeCityIds: number[] = [];
   const townLengths: number[] = [],
     nameLengths: number[] = [];
   const namesKana: string[] = [],
-    postOffices: string[] = [],
+    postOffices: number[] = [],
     codeTypes: number[] = [];
   let previous = 0,
-    previousOffice = 0;
+    previousOffice = 0,
+    previousTown = "";
   for (const row of rows) {
     const suffix = Number(row.postalCode.slice(2));
     if (row.source === "ken_all") {
-      deltas.push(suffix - previous);
+      writeVarint(codes, suffix - previous);
       previous = suffix;
-      oldCodes.push(oldCode(row));
-      cityIds.push(cities.intern(row));
+      writeVarint(oldCodes, oldCode(row));
+      writeVarint(cityIds, cities.intern(row));
       const id = common.get(townKey(row));
-      towns.push(id ?? row.town);
-      if (id === undefined) townKana.push(row.townKana);
+      if (id === undefined) {
+        townText.push(townDelta(townEdits, previousTown, row.town));
+        previousTown = row.town;
+        townKana.push(row.townKana);
+      } else {
+        writeVarint(townEdits, 0);
+        writeVarint(commonIds, id);
+      }
       flags.push(
         (row.multiPostalCode ? format.MULTI_POSTAL_CODE : 0) |
           (row.koazabanchi ? format.KOAZABANCHI : 0) |
@@ -129,46 +180,101 @@ function packGroup(
           (row.multiTown ? format.MULTI_TOWN : 0),
       );
     } else {
-      officeDeltas.push(suffix - previousOffice);
+      writeVarint(officeCodes, suffix - previousOffice);
       previousOffice = suffix;
-      officeOldCodes.push(oldCode(row));
-      officeCityIds.push(officeCities.intern(row));
-      townLengths.push(row.town.length);
-      nameLengths.push(officeKey(row.companyName).length);
+      writeVarint(officeOldCodes, oldCode(row));
+      writeVarint(officeCityIds, officeCities.intern(row));
+      writeVarint(townLengths, row.town.length);
+      writeVarint(nameLengths, officeKey(row.companyName).length);
       namesKana.push(row.companyNameKana);
-      postOffices.push(row.postOffice);
+      writeVarint(postOffices, label(row.postOffice));
       codeTypes.push(row.codeType);
     }
   }
-  const numbers: number[] = [];
-  for (const column of [
-    deltas,
-    cityIds,
-    flags,
-    officeDeltas,
-    officeCityIds,
-    townLengths,
-    nameLengths,
-    codeTypes,
-  ]) {
-    for (const n of column) writeVarint(numbers, n);
-  }
-  const text: format.PostalText = [
-    cities.values,
-    oldCodes,
-    towns,
-    officeCities.values,
-    officeOldCodes,
-    postOffices,
-  ];
-  const header = Buffer.alloc(4);
-  header.writeUInt32LE(4 + numbers.length);
+  const names = [...labels.keys()];
   return {
-    header,
-    numbers: Buffer.from(numbers),
-    text: JSON.stringify(text),
-    kana: packKana([...cities.readings, ...townKana, ...namesKana], symbols),
+    cities: Uint8Array.from(cities.refs),
+    officeCities: Uint8Array.from(officeCities.refs),
+    codes: Uint8Array.from(codes),
+    oldCodes: Uint8Array.from(oldCodes),
+    cityIds: Uint8Array.from(cityIds),
+    flags: Uint8Array.from(flags),
+    officeCodes: Uint8Array.from(officeCodes),
+    officeOldCodes: Uint8Array.from(officeOldCodes),
+    officeCityIds: Uint8Array.from(officeCityIds),
+    townLengths: Uint8Array.from(townLengths),
+    nameLengths: Uint8Array.from(nameLengths),
+    postOffices: Uint8Array.from(postOffices),
+    codeTypes: Uint8Array.from(codeTypes),
+    labelLengths: labelLengths(names),
+    labels: names.join(""),
+    townEdits: Uint8Array.from(townEdits),
+    commonIds: Uint8Array.from(commonIds),
+    townText: townText.join(""),
+    townsKana: encodeReadings([...cities.readings, ...townKana], symbols),
+    officesKana: encodeReadings(namesKana, symbols),
   };
+}
+
+function packColumns(
+  common: string[],
+  master: Map<string, format.City>,
+  blocks: Map<string, ReturnType<typeof packGroup>>,
+): Uint8Array {
+  // JISコードは都道府県ごとに整列して下3桁の差分だけを保存する。
+  const regions = new Map<
+    string,
+    { names: string[]; codes: number[]; previous: number }
+  >();
+  for (const [jis, prefecture, city] of [...master.values()].sort(
+    (a, b) => Number(a[0]) - Number(b[0]),
+  )) {
+    const key = jis.slice(0, 2);
+    const region = regions.get(key) ?? { names: [], codes: [], previous: 0 };
+    const code = Number(jis.slice(2));
+    writeVarint(region.codes, code - region.previous);
+    region.previous = code;
+    region.names.push(prefecture, city);
+    regions.set(key, region);
+  }
+  const groups = [...blocks.values()];
+  const { alphabet, encode } = createSuffixEncoder(
+    [
+      ...common,
+      ...[...regions.values()].flatMap((r) => r.names),
+      ...groups.flatMap((g) => [g.labels, g.townText]),
+    ].join(""),
+  );
+  // 先頭4バイトに索引長を置き、索引には各領域のバイト数を格納する。
+  const index: number[] = [];
+  const payload: Uint8Array[] = [];
+  function append(bytes: Uint8Array) {
+    writeVarint(index, bytes.length);
+    payload.push(bytes);
+  }
+  function appendNames(names: string[]) {
+    append(labelLengths(names));
+    append(encode(names.join("")));
+  }
+  append(alphabet);
+  appendNames(common);
+  writeVarint(index, regions.size);
+  for (const [key, { names, codes }] of regions) {
+    writeVarint(index, Number(key));
+    append(Uint8Array.from(codes));
+    appendNames(names);
+  }
+  writeVarint(index, blocks.size);
+  for (const key of blocks.keys()) writeVarint(index, Number(key));
+  for (const name of format.POSTAL_COLUMNS) {
+    for (const block of groups) {
+      const data = block[name];
+      append(typeof data === "string" ? encode(data) : data);
+    }
+  }
+  const header = Buffer.alloc(4);
+  header.writeUInt32LE(index.length);
+  return Buffer.concat([header, Buffer.from(index), ...payload]);
 }
 
 export function packPostalChunks(
@@ -199,45 +305,31 @@ export function packPostalChunks(
   const symbols = new Map(alphabet.map((c, i) => [c, i + 1]));
   const common = commonTowns(groups);
   const ids = new Map(common.map((row, i) => [townKey(row), i]));
-  const chunks: Record<string, Uint8Array> = {
-    common: deflateSync(json(common.map((row) => row.town))),
-  };
   const kana: Record<string, Uint8Array> = {
-    common: packKana(
+    common: encodeReadings(
       common.map((row) => row.townKana),
       symbols,
     ),
-    alphabet: deflateSync(json(alphabet.join(""))),
+    alphabet: Buffer.from(JSON.stringify(alphabet.join("")), "utf16le"),
   };
-  const regions = new Map<string, Record<string, format.City>>();
-  for (const [jis, city] of master) {
-    const key = `c${jis.slice(0, 2)}`;
-    const block = regions.get(key) ?? {};
-    block[jis] = city;
-    regions.set(key, block);
+  const blocks = new Map<string, ReturnType<typeof packGroup>>();
+  for (const [prefix, rows] of groups) {
+    const block = packGroup(rows, symbols, ids, master);
+    kana[`t${prefix}`] = block.townsKana;
+    kana[`o${prefix}`] = block.officesKana;
+    blocks.set(prefix, block);
   }
-  for (const [key, block] of regions) chunks[key] = deflateSync(json(block));
+  const chunks = packColumns(
+    common.map((row) => row.town),
+    master,
+    blocks,
+  );
   const get = createPostalTable(
-    createPostalBlocks((key) => chunks[key]),
+    createPostalBlocks(() => chunks),
     lookup,
     (key) => kana[key],
   );
-  // 住所の出現頻度を全国で集計し、各地域を同じ文字辞書で符号化する。
-  const blocks = Array.from(groups, ([prefix, rows]) => ({
-    prefix,
-    rows,
-    ...packGroup(rows, master, symbols, ids),
-  }));
-  const encoder = createSuffixEncoder(
-    blocks.map((block) => block.text).join(""),
-  );
-  chunks.alphabet = deflateSync(encoder.alphabet);
-  for (const block of blocks) {
-    const { prefix, rows, header, numbers, text } = block;
-    chunks[prefix] = deflateSync(
-      Buffer.concat([header, numbers, encoder.encode(text)]),
-    );
-    kana[prefix] = block.kana;
+  for (const rows of groups.values()) {
     for (const row of rows) deepStrictEqual(get(row.postalCode), row);
   }
   return { chunks, kana };
