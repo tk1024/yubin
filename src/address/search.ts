@@ -16,17 +16,14 @@ export type SuggestOptions = {
 };
 export type SuggestResult = { items: SuggestItem[]; hasMore: boolean };
 
-export function* matches(search: Search, postings: Uint32Array, q: string) {
-  if (!q) return;
+// キー単位の検索範囲を、完全一致・前方一致の境界を含む候補列の範囲へ変換する。
+export function postingRange(search: Search, postings: Uint32Array, q: string) {
   const [start, end, exact] = search(q);
-  for (let i = start; i < end; i++) {
-    for (let j = postings[i]; j < postings[i + 1]; j++) {
-      // 親の末尾までしか入力されていない間は子を候補に含めない。
-      const packed = postings[j];
-      if (q.length > (packed & 255))
-        yield { id: packed >>> 8, exact: exact && i === start };
-    }
-  }
+  return [
+    postings[start],
+    postings[exact ? start + 1 : start],
+    postings[end],
+  ] as const;
 }
 
 function decode(bytes: Uint8Array) {
@@ -55,7 +52,14 @@ function decode(bytes: Uint8Array) {
     return result;
   }
 
-  return { search, postings, displayId, addressAt, item };
+  return {
+    search,
+    postings,
+    displayId,
+    addressAt,
+    item,
+    size: lengths.length / fields.length,
+  };
 }
 
 export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
@@ -65,6 +69,9 @@ export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
     return cache;
   }
 
+  // 1住所につき各1ビット。逆引きだけで使う辞書には確保しない。
+  let seen: Uint32Array | undefined;
+  let prefixes: Uint32Array | undefined;
   function suggest(
     input: string,
     { offset = 0, limit = 20 }: SuggestOptions = {},
@@ -78,40 +85,50 @@ export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
       throw new RangeError("Invalid address search limit or offset");
     const q = normalizeAddressInput(input);
     if (!q) return { items: [], hasMore: false };
-    const { search, postings, displayId, item } = getDictionary();
-    // 完全一致は先頭キーだけ。前方一致はキーをまたぐので登録順に戻す。
-    const exactIds: number[] = [],
-      prefixIds: number[] = [];
-    const seen = new Set<number>();
-    const end = offset + limit;
-    let cutoff = Infinity;
-    for (const { id, exact } of matches(search, postings, q)) {
+    const { search, postings, displayId, item, size } = getDictionary();
+    const [start, prefix, stop] = postingRange(search, postings, q);
+    const items: SuggestItem[] = [];
+    if (start === stop) return { items, hasMore: false };
+    seen ??= new Uint32Array(Math.ceil(size / 32));
+    prefixes ??= new Uint32Array(seen.length);
+    seen.fill(0);
+    prefixes.fill(0);
+    let count = 0;
+    let position = 0;
+    let first = prefixes.length,
+      last = -1;
+    for (let i = start; i < stop; i++) {
+      const packed = postings[i];
+      // 親の末尾までしか入力されていない間は子を候補に含めない。
+      if (q.length <= (packed & 255)) continue;
+      const id = packed >>> 8;
       const key = displayId(id);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      // 完全一致でページが埋まった場合は、次の異なる住所で hasMore が決まる。
-      if (exactIds.length === end) break;
-      if (exact) {
-        exactIds.push(id);
+      const mask = 1 << (key & 31);
+      if (seen[key >>> 5] & mask) continue;
+      seen[key >>> 5] |= mask;
+      count++;
+      // 完全一致でページが埋まったら、次の異なる住所で確定する。
+      if (items.length === limit) return { items, hasMore: true };
+      if (i < prefix) {
+        if (position++ >= offset) items.push(item(id, true));
         continue;
       }
-      // 後続のキーに登録順の早い候補があるため、前方一致は最後まで走査する。
-      // 必要数の2倍たまるたびに上位だけを残し、その末尾を次の足切りに使う。
-      if (id >= cutoff) continue;
-      prefixIds.push(id);
-      const needed = end - exactIds.length;
-      if (prefixIds.length === 2 * needed) {
-        prefixIds.sort((a, b) => a - b);
-        prefixIds.length = needed;
-        cutoff = prefixIds[needed - 1];
+      // 同じ表示住所でも、階層は最初に見つけた候補のものを残す。
+      const word = id >>> 5;
+      prefixes[word] |= 0x80000000 >>> (id & 31);
+      if (word < first) first = word;
+      if (word > last) last = word;
+    }
+    // 前方一致は複数キーにまたがる。上位ビットから読むと登録順になる。
+    for (let i = first; i <= last && items.length < limit; i++) {
+      let bits = prefixes[i];
+      while (bits && items.length < limit) {
+        const bit = Math.clz32(bits);
+        bits ^= 0x80000000 >>> bit;
+        if (position++ >= offset) items.push(item(i * 32 + bit, false));
       }
     }
-    prefixIds.sort((a, b) => a - b);
-    const items = exactIds
-      .concat(prefixIds)
-      .slice(offset, end)
-      .map((id, i) => item(id, offset + i < exactIds.length));
-    return { items, hasMore: seen.size > end };
+    return { items, hasMore: count > offset + limit };
   }
   return { suggest, getDictionary };
 }
