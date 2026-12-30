@@ -77,8 +77,11 @@ function useSearch(form: Form) {
     let cancelled = false;
     async function run() {
       const search = plan(form);
-      setView({ form, search });
-      if (!search.input.trim()) return;
+      if (!search.input.trim()) {
+        setView({ form, search });
+        return;
+      }
+      if (search.mode !== "postal") setView({ form, search });
       try {
         const lookup = await loadLookup(search);
         if (!cancelled) setView({ form, search, result: lookup() });
