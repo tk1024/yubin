@@ -1,10 +1,7 @@
 import { deepStrictEqual, strictEqual } from "node:assert";
 import { zipSync } from "fflate";
-import {
-  decodeAddressIndex,
-  fields,
-  nextTownIds,
-} from "../src/address/compact";
+import { decodeAddressIndex, nextTownIds } from "../src/address/compact";
+import { fields } from "../src/address/suggest-types";
 import type { buildCorpus } from "./address-corpus";
 import { packSuffixes } from "./pack-suffixes";
 import { writeVarint } from "./varint";
