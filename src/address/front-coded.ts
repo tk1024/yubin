@@ -2,6 +2,9 @@
 // 該当なしは [0,0,false]。空文字は呼び出し側で除外する。
 export type Search = (
   query: string,
+  // 以前の接頭辞で絞った範囲。範囲の指定に対応しない索引では無視する。
+  lo?: number,
+  hi?: number,
 ) => [start: number, end: number, exact: boolean];
 export type Index = {
   encode(keys: string[]): Uint8Array;
@@ -24,12 +27,17 @@ export function bound(keys: string[], q: string, upper: boolean) {
 }
 
 export function ranges(
-  find: (q: string, upper: boolean) => [number, string | undefined],
+  find: (
+    q: string,
+    upper: boolean,
+    lo: number,
+    hi?: number,
+  ) => [number, string | undefined],
 ): Search {
-  return (q) => {
-    const [start, key] = find(q, false);
+  return (q, lo = 0, hi) => {
+    const [start, key] = find(q, false, lo, hi);
     if (!key?.startsWith(q)) return [0, 0, false];
-    return [start, find(q, true)[0], key === q];
+    return [start, find(q, true, start + 1, hi)[0], key === q];
   };
 }
 

@@ -1,5 +1,6 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { decodeAddressIndex } from "../../src/address/compact";
+import { parseAddress } from "../../src/address/parse";
 import { createAddressSearch } from "../../src/address/search";
 import { buildCorpus } from "../address-corpus";
 import { packAddressIndex } from "../pack-address-index";
@@ -21,6 +22,23 @@ it("共通の上位サロゲートを持つ町名と数字表記を候補順の�
   expect([end, exact]).toEqual([i + 1, true]);
   expect(index.postings[i + 1] - index.postings[i]).toBe(2);
   expect(packAddressIndex(data)).toEqual(bytes);
+});
+
+it("完全一致を残し、続きは直前の前方一致の範囲に絞る", async () => {
+  const data = await buildCorpus(
+    ["A", "AB", "ABC町", "ABD町", "B"].map((town) => ({ ...base, town })),
+  );
+  const index = createAddressSearch(packAddressIndex(data));
+  const search = vi.spyOn(index.getDictionary(), "search");
+  const parsed = parseAddress("ABC外", index);
+  expect(parsed.place?.raw).toBe("AB");
+  expect(parsed.rest?.raw).toBe("C外");
+  expect(search.mock.calls.slice(1)).toEqual([
+    ["AB", 1, 4],
+    ["ABC", 2, 4],
+    ["ABC外", 2, 3],
+  ]);
+  expect(parseAddress("ABD町", index).place?.raw).toBe("ABD町");
 });
 
 it("正負の大きな住所ID差分を復元する", async () => {

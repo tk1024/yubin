@@ -12,13 +12,18 @@ function longestPlace(text: string, index: Index) {
   const { search, postings, item } = index.getDictionary();
   let length = 0;
   let key = 0;
+  let lo = 0;
+  let hi: number | undefined;
   for (let i = 1; i <= text.length; i++) {
-    const [start, end, exact] = search(text.slice(0, i));
+    const [start, end, exact] = search(text.slice(0, i), lo, hi);
     if (start === end) break;
+    // 次の文字が続くのは今回の前方一致だけ。完全一致のキーは除く。
+    lo = exact ? start + 1 : start;
+    hi = end;
     if (exact) {
       length = i;
       key = start;
-      if (end === start + 1) break;
+      if (lo === hi) break;
     }
   }
   if (length) {
