@@ -46,6 +46,21 @@ describe("郵便番号の逆引き", () => {
     expect(resolvePostalCode("島田市牧之原255")).toMatchObject({
       status: "unresolved",
       reason: "condition",
+      codes: ["4280049", "4270108"],
+      candidates: [{ postalCode: "4280049" }, { postalCode: "4270108" }],
+    });
+    expect(resolvePostalCode("東京都中央区晴海オフィスタワーＸ300階")).toEqual({
+      status: "unresolved",
+      reason: "condition",
+      postalCode: null,
+      codes: [],
+      candidates: [],
+    });
+    expect(
+      resolvePostalCode("札幌市中央区北一条西29丁目 未知の建物"),
+    ).toMatchObject({
+      status: "unresolved",
+      reason: "unparsed",
     });
     expect(resolvePostalCode("中央区晴海1-2-3 未知の建物")).toMatchObject({
       status: "unresolved",
@@ -79,7 +94,6 @@ describe("郵便番号の逆引き", () => {
     "中央区",
     "中央区晴",
     "東京都渋谷区神宮前存在しない町",
-    "東京都中央区晴海オフィスタワーＸ300階",
     "札幌市中央区北1条西3丁目 札幌市役所",
     "金沢市浅野本町ロ104番地 トヨタモビリティ石川",
   ])("入力途中や未解釈の条件から標準番号を確定しない「%s」", (input) => {

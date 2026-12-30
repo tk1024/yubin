@@ -61,6 +61,13 @@ describe("事業所個別番号", () => {
     const input = "札幌市中央区北1条西2丁目";
     expect(getPostalCode(input)).toBe("0600001");
     expect(getPostalCode(input, { companyName: "札幌市役所" })).toBe("0608611");
+    expect(resolvePostalCode(input, { companyName: "別の会社" })).toEqual({
+      status: "unresolved",
+      reason: "office",
+      postalCode: null,
+      codes: [],
+      candidates: [],
+    });
     expect(getPostalCode(input, { companyName: "別の会社" })).toBeNull();
     expect(getPostalCode("札幌市役所")).toBeNull();
     expect(
