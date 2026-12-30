@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version-file: .nvmrc
       - id: catalog
         run: node --experimental-strip-types scripts/check-town-update.ts --github-output
 
