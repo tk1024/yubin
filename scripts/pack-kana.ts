@@ -6,7 +6,7 @@ import {
   kanaColumn,
   kanaWords,
 } from "../src/kana";
-import type { createPostalBlocks } from "../src/parse-chunk";
+import type { PostalBlocks } from "../src/postal-columns";
 import { KANA_END, KANA_ESCAPE } from "../src/postal-format";
 import { writeVarint } from "./varint";
 import { packChunks } from "./write-dictionary";
@@ -177,12 +177,15 @@ function encode(groups: Group[], kind: "t" | "o", chunks: Chunks, seed: Model) {
     sizes: number[] = [],
     values: string[] = [];
   let previous = 0;
-  for (const char of [...model.keys()].sort()) {
-    writeVarint(chars, char.charCodeAt(0) - previous);
-    previous = char.charCodeAt(0);
-    const options = model.get(char) ?? [];
+  const entries = [...model].sort(
+    ([a], [b]) => a.charCodeAt(0) - b.charCodeAt(0),
+  );
+  for (const [char, options] of entries) {
+    const unit = char.charCodeAt(0);
+    writeVarint(chars, unit - previous);
+    previous = unit;
     const packed = options.map(([part]) => `${part}\0`).join("");
-    ids[previous] = sizes.length;
+    ids[unit] = sizes.length;
     sizes.push(packed.length);
     values.push(packed);
   }
@@ -223,7 +226,7 @@ function encode(groups: Group[], kind: "t" | "o", chunks: Chunks, seed: Model) {
 
 export function packKana(
   kana: Chunks,
-  blocks: ReturnType<typeof createPostalBlocks>,
+  blocks: PostalBlocks,
   lookup: (size: number, code: string) => OfficeRow,
 ): Uint8Array {
   const towns: Group[] = [],

@@ -1,9 +1,7 @@
 import type { OfficeRow } from "./address/office-key";
-import { createPostalBlocks } from "./postal-columns";
+import type { PostalBlocks } from "./postal-columns";
 import * as format from "./postal-format";
 import type { Address, LiteAddress } from "./types";
-
-export { createPostalBlocks };
 
 type Reader = (key: string) => Uint8Array | undefined;
 type OfficeLookup = (size: number, code: string) => OfficeRow;
@@ -60,8 +58,6 @@ function requireBytes(reader: Reader, key: string) {
   if (!bytes) throw new Error(`Missing postal data: ${key}`);
   return bytes;
 }
-
-type PostalBlocks = ReturnType<typeof createPostalBlocks>;
 
 export function createPostalTable(
   blocks: PostalBlocks,

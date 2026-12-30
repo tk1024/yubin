@@ -231,6 +231,8 @@ function openColumns(bytes: Uint8Array) {
   return { common, regions, groups };
 }
 
+export type PostalBlocks = ReturnType<typeof createPostalBlocks>;
+
 export function createPostalBlocks(load: () => Uint8Array) {
   const blocks = lazy(() => openColumns(load()));
   function townName(ref: string | number) {

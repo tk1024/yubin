@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createOfficeTable } from "../src/address/office-table";
-import { createPostalBlocks } from "../src/parse-chunk";
+import { createPostalBlocks } from "../src/postal-columns";
 import type { Address } from "../src/types";
 import { buildAddressData, type TownSource } from "./build-address-index";
 import { officeData } from "./office-data";

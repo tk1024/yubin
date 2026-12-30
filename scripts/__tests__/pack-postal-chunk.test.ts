@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import type { OfficeRow } from "../../src/address/office-key";
-import { createPostalBlocks, createPostalTable } from "../../src/parse-chunk";
+import { createPostalTable } from "../../src/parse-chunk";
+import { createPostalBlocks } from "../../src/postal-columns";
 import type { Address, JigyosyoAddress, KenAllAddress } from "../../src/types";
 import { readVarints } from "../../src/varint";
 import { packPostalChunks } from "../pack-postal-chunk";

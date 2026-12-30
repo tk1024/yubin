@@ -1,6 +1,7 @@
 import { deepStrictEqual } from "node:assert";
 import { type OfficeRow, officeKey } from "../src/address/office-key";
-import { createPostalBlocks, createPostalTable } from "../src/parse-chunk";
+import { createPostalTable } from "../src/parse-chunk";
+import { createPostalBlocks } from "../src/postal-columns";
 import * as format from "../src/postal-format";
 import type { Address, KenAllAddress } from "../src/types";
 import { createSuffixEncoder } from "./pack-suffixes";

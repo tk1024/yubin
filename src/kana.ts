@@ -1,14 +1,13 @@
 import type { OfficeRow } from "./address/office-key";
 import { chunkReader } from "./dictionary";
-import type { createPostalBlocks } from "./parse-chunk";
+import type { PostalBlocks } from "./postal-columns";
 import { KANA_END } from "./postal-format";
 import { readVarints } from "./varint";
 
-type Blocks = ReturnType<typeof createPostalBlocks>;
 type Lookup = (size: number, code: string) => OfficeRow;
 
 // 読みの行順は順引き辞書で決まる。標準の住所だけを引くときは社名を参照しない。
-export function kanaWords(blocks: Blocks, key: string, office: Lookup) {
+export function kanaWords(blocks: PostalBlocks, key: string, office: Lookup) {
   if (key === "common") return blocks.commonTowns();
   const prefix = key.slice(1);
   const group = blocks.groupFor(prefix);
@@ -128,7 +127,7 @@ function readModel(get: RequiredChunk, kind: string) {
 
 export function createKanaReader(
   load: () => Uint8Array,
-  blocks: Blocks,
+  blocks: PostalBlocks,
   lookup: Lookup,
 ) {
   const chunk = chunkReader(load);
