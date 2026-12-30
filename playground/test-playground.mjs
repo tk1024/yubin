@@ -1,4 +1,4 @@
-// 辞書生成後、初回のみ pnpm exec playwright install chromium を実行。
+// 辞書生成後、初回のみ pnpm --dir playground exec playwright install chromium を実行。
 // pnpm test:playground で本番と同じビルドをChromiumで確認する。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,7 +15,6 @@ let browser;
 
 before(async () => {
   server = await preview({
-    root: "playground",
     base: "/yubin/",
     preview: { host: "127.0.0.1", port: 0 },
   });
@@ -93,7 +92,9 @@ for (const [hash, code, value, expected] of [
     await checkResult(page, code, value);
     const sources = await Promise.all(scripts.map((res) => res.text()));
     const loaded = dictionaries.filter((name) => {
-      const bytes = readFileSync(`dist/data/${name}.bin`);
+      const bytes = readFileSync(
+        new URL(`../dist/data/${name}.bin`, import.meta.url),
+      );
       const prefix = bytes.subarray(0, 96).toString("base64");
       return sources.some((source) => source.includes(prefix));
     });

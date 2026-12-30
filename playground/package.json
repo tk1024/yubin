@@ -1,0 +1,19 @@
+{
+  "name": "@yubin/playground",
+  "private": true,
+  "scripts": {
+    "dev": "vite --base /yubin/",
+    "build": "tsc -p . && vite build --base /yubin/",
+    "test:browser": "node --test --test-timeout=15000 test-playground.mjs"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "marked": "^17.0.6",
+    "playwright": "1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "8.3.7",
+    "yubin": "workspace:*"
+  }
+}
