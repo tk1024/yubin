@@ -26,13 +26,13 @@
       "coldMs": 90.41,
       "warmUs": 2980.228
     },
-    "reverseWide": {
-      "coldMs": 348.13,
-      "warmUs": 345.011
-    },
     "reverse": {
       "coldMs": 137.93,
       "warmUs": 73.398
+    },
+    "reverseWide": {
+      "coldMs": 348.13,
+      "warmUs": 345.011
     },
     "reverseOffice": {
       "coldMs": 21.69,

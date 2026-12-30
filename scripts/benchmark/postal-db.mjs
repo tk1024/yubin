@@ -26,16 +26,16 @@ const cases = {
     check: (x) => x.items.length === 20 && x.hasMore,
     repeat: 100,
   },
+  reverse: {
+    entry: "reverse",
+    query: (api) => api.getPostalCode("中央区晴海"),
+    check: (x) => x === "1040053",
+  },
   reverseWide: {
     entry: "reverse",
     query: (api) => api.resolvePostalCode("本町"),
     check: (x) => x.candidates.length > 1,
     repeat: 100,
-  },
-  reverse: {
-    entry: "reverse",
-    query: (api) => api.getPostalCode("中央区晴海"),
-    check: (x) => x === "1040053",
   },
   reverseOffice: {
     entry: "reverse",

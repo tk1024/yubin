@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
+import { fileURLToPath } from "node:url";
 import postal from "../../postal-data.json" with { type: "json" };
 import towns from "../../snapshots/towns.json" with { type: "json" };
 import { bundleSizes } from "../bundle-size.mjs";
 
+const root = fileURLToPath(new URL("../../", import.meta.url));
 const baseline = new URL("./baseline.json", import.meta.url);
 const trials = 5;
 
@@ -14,7 +16,7 @@ function measure() {
     execFileSync(
       process.execPath,
       ["scripts/benchmark/postal-db.mjs", String(trials), "dist"],
-      { encoding: "utf8" },
+      { cwd: root, encoding: "utf8" },
     ),
   );
   const hashes = [...postal.sources.map((s) => s.sha256), towns.sha256];
