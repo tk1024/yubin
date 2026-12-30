@@ -15,6 +15,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test lockfile comparison
+        run: ruby .github/scripts/test-dependency-diff.rb
+
+      - name: Compare locked package versions
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        run: |
+          git show "$BASE_SHA:pnpm-lock.yaml" > "$RUNNER_TEMP/base.yaml"
+          ruby .github/scripts/dependency-diff.rb "$RUNNER_TEMP/base.yaml" pnpm-lock.yaml "$RUNNER_TEMP/added.json"
+
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -107,21 +125,3 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
-
-  dependencies:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Test lockfile comparison
-        run: ruby .github/scripts/test-dependency-diff.rb
-
-      - name: Compare locked package versions
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-        run: |
-          git show "$BASE_SHA:pnpm-lock.yaml" > "$RUNNER_TEMP/base.yaml"
-          ruby .github/scripts/dependency-diff.rb "$RUNNER_TEMP/base.yaml" pnpm-lock.yaml "$RUNNER_TEMP/added.json"
