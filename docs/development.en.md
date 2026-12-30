@@ -24,7 +24,13 @@ pnpm check:package
 pnpm exec knip
 ```
 
-Run Knip after `pnpm test:playground`, which includes the build, so it can resolve the packaged dictionaries. It reads public entry points from `build.config.ts`. The Playground entry points and the standalone benchmark are listed in `knip.json`.
+Run Knip after `pnpm test:playground`, which includes the build, so it can resolve the packaged dictionaries. The public API, Playground and benchmark entry points are listed in `knip.json`.
+
+## Building the library
+
+`pnpm build` runs `build.config.ts` to generate declarations with TypeScript and compile each module to ESM and CommonJS with esbuild. Emitting separate files lets the standard and lite entry points share the address dictionary cache.
+
+Use extensionless relative paths to import TypeScript files under `src/`. The build rewrites references in JavaScript and declarations for each format. Both formats share dictionaries through `#dict/*` imports in place of `__generated__/*.cjs`.
 
 ## Measuring bundle size
 

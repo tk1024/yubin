@@ -24,7 +24,13 @@ pnpm check:package
 pnpm exec knip
 ```
 
-Knip は配布用の辞書への参照も調べるため、ビルドを含む `pnpm test:playground` の後に実行します。公開 API は `build.config.ts` から検出し、Playground の入口と単独で実行するベンチマークは `knip.json` に記載しています。
+Knip は配布用の辞書への参照も調べるため、ビルドを含む `pnpm test:playground` の後に実行します。公開 API、Playground、ベンチマークの入口は `knip.json` に記載しています。
+
+## ライブラリのビルド
+
+`pnpm build` は `build.config.ts` で TypeScript の型宣言を生成し、esbuild で各モジュールを ESM と CommonJS に変換します。モジュールをファイルごとに出力すると、通常版と軽量版で住所辞書のキャッシュを共有できます。
+
+`src/` 内の TypeScript ファイルは拡張子なしの相対パスで参照してください。ビルド時に JS と型宣言の参照先を形式ごとに書き換えます。`__generated__/*.cjs` は `#dict/*` に変換し、両形式で同じ辞書を使います。
 
 ## バンドルサイズの測定
 

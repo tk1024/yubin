@@ -3,6 +3,11 @@
     "playground/main.tsx",
     "playground/docs/docs.ts",
     "playground/vite.config.mjs",
-    "scripts/benchmark/postal-db.mjs"
+    "scripts/benchmark/postal-db.mjs",
+    "src/index.ts",
+    "src/normalize.ts",
+    "src/lite.ts",
+    "src/suggest.ts",
+    "src/reverse.ts"
   ]
 }

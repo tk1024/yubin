@@ -110,7 +110,7 @@
     "build:data": "tsx scripts/build-data.ts --snapshot",
     "playground": "vite playground --base /yubin/",
     "build:playground": "tsc -p playground && vite build playground --base /yubin/",
-    "build": "unbuild && node scripts/check-dist.mjs",
+    "build": "tsx build.config.ts && node scripts/check-dist.mjs",
     "check:package": "node scripts/check-package.mjs",
     "prepublishOnly": "pnpm build:data && pnpm build",
     "test": "vitest run",
@@ -136,7 +136,6 @@
     "react-dom": "^19.3.1",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
-    "unbuild": "^3.6.1",
     "vite": "8.3.7",
     "vitest": "^5.1.0"
   },
