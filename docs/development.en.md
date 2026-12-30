@@ -18,7 +18,7 @@ pnpm download:data
 pnpm build:data
 pnpm typecheck
 pnpm test
-pnpm exec playwright install --only-shell chromium
+pnpm --dir playground exec playwright install --only-shell chromium
 pnpm test:playground
 pnpm check:package
 pnpm exec knip
@@ -164,6 +164,8 @@ When publishing, the workflow records the current commit as `gitHead` after any 
 
 ## Developing the Playground
 
+The Playground is a private pnpm workspace. CI tests both the library and the Playground. The npm release job installs only the root dependencies with `pnpm --filter yubin install --frozen-lockfile` and skips the Playground tests.
+
 Run these commands from the repository root.
 
 ```sh
@@ -176,7 +178,7 @@ pnpm playground
 
 Run `pnpm playground` for subsequent site changes. Run `pnpm build` again after editing the library.
 
-Install Chromium once with `pnpm exec playwright install --only-shell chromium`, then run `pnpm test:playground` to test the site in a browser. CI runs the same tests against the existing site build.
+Install Chromium once with `pnpm --dir playground exec playwright install --only-shell chromium`, then run `pnpm test:playground` to test the site in a browser. CI runs the same tests against the existing site build.
 
 `pnpm build:playground` generates the static site in `playground/dist/`. In CI (`.github/workflows/ci.yml`), the `test` job generates the dictionaries once and uses them for type checking, tests, and the library and site builds.
 

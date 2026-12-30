@@ -113,8 +113,8 @@ jobs:
 
       - name: Test Playground in Chromium
         run: |
-          pnpm exec playwright install --only-shell chromium
-          node --test --test-timeout=15000 scripts/test-playground.mjs
+          pnpm --dir playground exec playwright install --only-shell chromium
+          pnpm --dir playground run test:browser
 
       - name: Compare browser bundle sizes and search performance
         run: node scripts/benchmark/report.mjs

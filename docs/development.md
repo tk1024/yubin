@@ -18,7 +18,7 @@ pnpm download:data
 pnpm build:data
 pnpm typecheck
 pnpm test
-pnpm exec playwright install --only-shell chromium
+pnpm --dir playground exec playwright install --only-shell chromium
 pnpm test:playground
 pnpm check:package
 pnpm exec knip
@@ -176,6 +176,8 @@ mainの `package.json` を公開済みの版より大きいバージョンに更
 
 ## Playground の開発
 
+Playground は非公開の pnpm ワークスペースです。通常の CI ではルートと Playground の両方をテストします。npm 公開用のジョブでは `pnpm --filter yubin install --frozen-lockfile` でルートの依存だけをインストールし、Playground のテストを除外します。
+
 ローカルで試す場合は、リポジトリのルートで以下を実行してください。
 
 ```sh
@@ -188,7 +190,7 @@ pnpm playground
 
 サイトだけを変更する場合、2回目からは `pnpm playground` で起動できます。ライブラリの変更は `pnpm build` で反映します。
 
-ブラウザテストは、初回に `pnpm exec playwright install --only-shell chromium` で Chromium を用意してから `pnpm test:playground` を実行します。CI ではビルド済みのサイトをそのまま検証します。
+ブラウザテストは、初回に `pnpm --dir playground exec playwright install --only-shell chromium` で Chromium を用意してから `pnpm test:playground` を実行します。CI ではビルド済みのサイトをそのまま検証します。
 
 `pnpm build:playground` は GitHub Pages 用の静的サイトを `playground/dist/` に生成します。CI（`.github/workflows/ci.yml`）では、`test` ジョブで辞書を一度だけ生成し、同じ辞書で型チェック、テスト、ライブラリとサイトのビルドを実行します。
 
