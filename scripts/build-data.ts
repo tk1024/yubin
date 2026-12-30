@@ -71,5 +71,5 @@ if (require.main === module) {
     : process.argv.includes("--town-only")
       ? "town-only"
       : "json";
-  buildData(join(__dirname, ".."), source);
+  buildData(process.cwd(), source);
 }

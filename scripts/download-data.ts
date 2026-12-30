@@ -1,6 +1,5 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { unzipSync } from "fflate";
 import { readJigyosyo, readKenAll } from "./postal-rows";
 import { stageFiles } from "./stage-files";
@@ -59,11 +58,8 @@ export async function downloadPostal(dir: string, fetchZip = fetch) {
   });
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  downloadPostal(join(__dirname, "..", "raw")).catch((error) => {
+if (require.main === module) {
+  downloadPostal("raw").catch((error) => {
     console.error(error);
     process.exitCode = 1;
   });

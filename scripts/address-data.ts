@@ -3,7 +3,6 @@ import { createReadStream, createWriteStream } from "node:fs";
 import { rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
-import { pathToFileURL } from "node:url";
 import { linkRows, mapping, master, townRows } from "./abr-rows";
 import { readJigyosyo, readKenAll } from "./postal-rows";
 
@@ -108,11 +107,8 @@ export async function buildAddressData(dir: string, output: string) {
   }
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  const dir = join(__dirname, "..", "raw");
+if (require.main === module) {
+  const dir = "raw";
   const output = join(dir, "addresses.jsonl");
   buildAddressData(dir, output)
     .then(() => console.log(output))

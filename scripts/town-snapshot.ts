@@ -2,14 +2,13 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import { readTowns } from "./address-data";
 import { downloadAbr, townUrl } from "./download-abr";
 import { regionalDetails, type Town } from "./regional";
 import { stageFiles } from "./stage-files";
 
-const root = join(__dirname, "../snapshots");
+const root = "snapshots";
 const file = "towns.jsonl.br";
 const manifest = "towns.json";
 const sha256 = (bytes: Uint8Array) =>
@@ -89,10 +88,7 @@ async function update() {
   }
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
+if (require.main === module) {
   update().catch((error) => {
     console.error(error);
     process.exitCode = 1;

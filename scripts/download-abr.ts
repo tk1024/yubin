@@ -2,7 +2,6 @@ import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { unzipSync } from "fflate";
 import { linkRows, mapping, master, minimumRows, townRows } from "./abr-rows";
 import { stageFiles } from "./stage-files";
@@ -70,16 +69,11 @@ export async function downloadAbr(
   });
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  downloadAbr(
-    join(__dirname, "..", "raw"),
-    fetch,
-    process.argv.includes("--town-only"),
-  ).catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  });
+if (require.main === module) {
+  downloadAbr("raw", fetch, process.argv.includes("--town-only")).catch(
+    (error) => {
+      console.error(error);
+      process.exitCode = 1;
+    },
+  );
 }

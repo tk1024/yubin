@@ -2,7 +2,12 @@
   "workspaces": {
     ".": {
       "entry": [
+        "build.config.ts",
+        "scripts/benchmark/run.ts",
         "scripts/benchmark/postal-db.mjs",
+        "scripts/prepare-release.ts",
+        "scripts/wait-for-publication.ts",
+        "scripts/zopfli-worker.cjs",
         "src/index.ts",
         "src/normalize.ts",
         "src/lite.ts",

@@ -136,9 +136,7 @@ async function measure(dir: string, name: string) {
 }
 
 async function run(dir: string) {
-  const { towns, keys, payload } = await corpus(
-    join(__dirname, "../../raw/addresses.jsonl"),
-  );
+  const { towns, keys, payload } = await corpus("raw/addresses.jsonl");
   const labels = gzipSync(JSON.stringify(payload.addresses));
   writeFileSync(join(dir, "labels"), labels);
   // 連続する開始位置は差分（各キーに対応する件数）で保存する。
@@ -176,7 +174,7 @@ async function run(dir: string) {
     for (const name of Object.keys(methods)) {
       const output = execFileSync(
         process.execPath,
-        ["--expose-gc", "--import", "tsx", __filename, dir, name],
+        ["--expose-gc", __filename, dir, name],
         { encoding: "utf8" },
       );
       results[name] ??= [];

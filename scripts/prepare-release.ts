@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { readNpmPack, readNpmVersion } from "./npm-json";
 import { parseManifest, planRelease, planTaggedRelease } from "./release-plan";
 
-const root = join(__dirname, "..");
+const root = process.cwd();
 const pkgPath = join(root, "package.json");
 const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
 const current = parseManifest(
