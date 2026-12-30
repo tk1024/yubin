@@ -1,7 +1,9 @@
 // ソーステストでは通らない配布後の imports と辞書の参照を両形式で確認する。
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { mock } from "node:test";
+import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
 
 const require = createRequire(import.meta.url);
@@ -60,7 +62,7 @@ function checkDictionaries(names, expected) {
       contents: names
         .map(
           (name, i) =>
-            `import * as api${i} from "${name}"; Object.assign(globalThis, api${i});`,
+            `import * as api${i} from ${JSON.stringify(name)}; Object.assign(globalThis, api${i});`,
         )
         .join("\n"),
       resolveDir: process.cwd(),
@@ -87,3 +89,25 @@ checkDictionaries(
   Object.keys(entries),
   [...new Set(Object.values(entries).flat())].sort(),
 );
+
+// esbuild は new URL() の参照先をたどらない。公開前に各入口からの
+// 相対 URL を確認し、Worker 自体もブラウザ向けにビルドして辞書を照合する。
+const asyncDir = new URL("../dist/async/", import.meta.url);
+assert.deepEqual(
+  readdirSync(asyncDir).filter((name) => /\.(cjs|cts)$/.test(name)),
+  [],
+  "非同期版には CommonJS のコードや型宣言を出力しない",
+);
+for (const [name, expected] of Object.entries(entries)) {
+  if (name === "yubin/normalize") continue;
+  const suffix = name.slice("yubin".length);
+  const entry = new URL(import.meta.resolve(`yubin/async${suffix}`));
+  const worker = `${name.replace("/", "-")}.worker.mjs`;
+  assert.ok(
+    readFileSync(entry, "utf8").includes(
+      `new URL("./${worker}", import.meta.url)`,
+    ),
+    `Missing Worker URL for ${entry.href}`,
+  );
+  checkDictionaries([fileURLToPath(new URL(worker, entry))], expected);
+}

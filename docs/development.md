@@ -30,13 +30,17 @@ Knip は配布用の辞書への参照も調べるため、ビルドを含む `p
 
 辞書生成やビルドのコマンドは、実行時に `pnpm build:scripts` で開発用スクリプトを `raw/tools/` にコンパイルします。スクリプトはリポジトリのルートから実行してください。
 
-`pnpm build` は `tsconfig.build.json` の5つの公開入口から参照されるファイルを対象にします。`build.config.ts` は TypeScript 7.1 の同期 API（`typescript/sync`）で型宣言を生成し、esbuild で各モジュールを ESM と CommonJS に変換します。モジュールをファイルごとに出力すると、通常版と軽量版で住所辞書のキャッシュを共有できます。
+`pnpm build` は `tsconfig.build.json` の設定に従って `build.config.ts` を実行します。このスクリプトは TypeScript 7.1 の同期 API（`typescript/sync`）で型宣言を生成し、esbuild で同期版の5エントリを ESM と CommonJS に変換します。モジュールをファイルごとに出力するため、`yubin` と `yubin/lite` は住所辞書のキャッシュを共有できます。
+
+ブラウザ向けの非同期版は `yubin/async`、`yubin/async/lite`、`yubin/async/suggest`、`yubin/async/reverse` の4エントリで、ESM 専用です。バンドラーが各 Worker を検出できるように、`new Worker(new URL(..., import.meta.url), { type: "module" })` の相対パスは文字列リテラルで指定してください。`pnpm build` では各 Worker の参照先とバンドルに含まれる辞書を照合し、`dist/async/` に CommonJS のコードや型宣言がないことも確認します。
 
 `src/` 内の TypeScript ファイルは拡張子なしの相対パスで参照してください。ビルド時に JS と型宣言の参照先を形式ごとに書き換えます。`__generated__/*.cjs` は `#dict/*` に変換し、両形式で同じ辞書を使います。
 
 ## バンドルサイズの測定
 
-`pnpm build` の後に `pnpm size:browser` を実行します。全公開 API を含むブラウザ向けコードを esbuild で最小化し、gzip レベル6で圧縮したサイズも測定します（1 KB = 1,000 B）。
+`pnpm build` の後に `pnpm size:browser` を実行します。各エントリの公開 API を残してブラウザ向けコードを esbuild で最小化し、gzip レベル6で圧縮したサイズも測定します（1 KB = 1,000 B）。
+
+`all` は同期版の5エントリをまとめたサイズで、共通の辞書は一度だけ含みます。非同期版ではエントリごとに呼び出し側（`clientGzip`）と辞書を含む Worker（`workerGzip`）を別々に圧縮し、合計を `gzip` に表示します。
 
 ### CI での容量と検索時間の比較
 
@@ -71,7 +75,7 @@ yubin は住所や郵便番号の重複を取り除き、[Kotopack](https://gith
 `pnpm build` の後に `pnpm check:package` を実行します。
 
 - `npm pack` の成果物に含まれるコード・型・辞書を手元のビルドと照合し、取得記録と利用条件の同梱を確認します。同じビルドの既存ファイルは `pnpm check:package ./yubin-x.y.z.tgz` で検査できます。
-- publint と Are the Types Wrong? で全5エントリの公開設定と型解決を検査します。
+- publint で全9エントリの公開設定を検査します。Are the Types Wrong?（`attw`）では、同期版の5エントリは ESM と CommonJS の両方で、非同期版の4エントリは `esm-only` プロファイルで型解決を検査します。
 - 圧縮辞書を再び巨大な文字列として埋め込む変更を検出するため、JavaScript は1ファイルあたり64 KiBを上限にしています。これは配布形式を保つための基準です。
 
 公開後は [Socket の yubin ページ](https://socket.dev/npm/package/yubin) で新しい版を選び、難読化の警告と対象ファイルを確認します。0.2.5 では圧縮した住所データを Base64 で JS に埋め込んでいました。警告が続く場合は、該当箇所を公開元のソースと照合します。誤検知と判断できた場合に限り、対象の版・ファイル・生成手順を添えて [Socket の窓口](https://docs.socket.dev/docs/socket-firewall-free) に調査を依頼します。
