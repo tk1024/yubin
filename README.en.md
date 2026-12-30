@@ -61,7 +61,7 @@ suggest("中央区", { limit: 5 }).items;
 
 | Module | Minified | gzip |
 |---|---:|---:|
-| `yubin` | 1,188 KB | 880 KB |
+| `yubin` | 1,188 KB | 881 KB |
 | `yubin/lite` | 1,048 KB | 776 KB |
 | `yubin/normalize` | 504 B | 362 B |
 | `yubin/suggest` | 536 KB | 391 KB |
