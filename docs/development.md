@@ -6,6 +6,8 @@
 
 Node.js は `.nvmrc`、pnpm は `package.json` の `packageManager` で指定した版を使います。以下は nvm と Corepack を使う例です。[actionlint](https://github.com/rhysd/actionlint/releases) は、`.github/workflows/ci.yml` の `ACTIONLINT_VERSION` で指定した版を事前にインストールしてください。
 
+新しい依存バージョンを選ぶときは、直接依存・間接依存ともに npm での公開から72時間待ちます。待機時間は `pnpm-workspace.yaml` の `minimumReleaseAge` で分単位で指定します。既存のロックファイルを使う `--frozen-lockfile` は公開日時を再確認しません。
+
 ```sh
 nvm install
 corepack enable pnpm
