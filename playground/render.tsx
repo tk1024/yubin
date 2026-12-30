@@ -6,12 +6,11 @@ import type { PostalCodeResult } from "yubin/reverse";
 import { highlightCode } from "./highlight";
 import type { Mode, SearchResult } from "./search";
 
-type Copy = (text: string) => void;
 type Actions = {
   disabled: boolean;
   select: (mode: Mode, input: string) => void;
   goToPage: (offset: number) => void;
-  copy: Copy;
+  copy: (text: string) => void;
 };
 
 export function Icon({ name }: { name: string }) {

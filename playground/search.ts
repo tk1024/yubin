@@ -1,13 +1,9 @@
 export type Mode = "postal" | "reverse" | "suggest";
 
 export function parseHash(hash: string) {
-  const mode: Mode =
-    hash === "#reverse"
-      ? "reverse"
-      : hash === "#suggest"
-        ? "suggest"
-        : "postal";
-  return { mode, lite: hash === "#lite" };
+  const name = hash.slice(1);
+  const mode: Mode = name === "reverse" || name === "suggest" ? name : "postal";
+  return { mode, lite: name === "lite" };
 }
 
 export function planSearch(
