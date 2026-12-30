@@ -6,6 +6,8 @@
 
 Use the Node.js version in `.nvmrc` and the pnpm version in the `packageManager` field of `package.json`. The example uses nvm and Corepack. Install [actionlint](https://github.com/rhysd/actionlint/releases) first, using the version set by `ACTIONLINT_VERSION` in `.github/workflows/ci.yml`.
 
+When resolving direct and transitive dependencies, pnpm waits 72 hours after each version appears on npm. The `minimumReleaseAge` setting in `pnpm-workspace.yaml` is in minutes. Installing an existing lockfile with `--frozen-lockfile` does not recheck publication dates.
+
 ```sh
 nvm install
 corepack enable pnpm
