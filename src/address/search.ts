@@ -88,7 +88,7 @@ export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
     const q = normalizeAddressInput(input);
     if (!q) return { items: [], hasMore: false };
     const { search, postings, displayId, item, size } = getDictionary();
-    const [start, prefix, stop] = postingRange(search, postings, q);
+    const [start, exactEnd, stop] = postingRange(search, postings, q);
     const items: SuggestItem[] = [];
     if (start === stop) return { items, hasMore: false };
     seen ??= new Uint32Array(Math.ceil(size / 32));
@@ -97,7 +97,6 @@ export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
     occupied.fill(0);
     seen.fill(0);
     prefixes.fill(0);
-    let count = 0;
     let position = 0;
     for (let i = start; i < stop; i++) {
       const packed = postings[i];
@@ -108,10 +107,9 @@ export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
       const mask = 1 << (key & 31);
       if (seen[key >>> 5] & mask) continue;
       seen[key >>> 5] |= mask;
-      count++;
       // 完全一致でページが埋まったら、次の異なる住所で確定する。
       if (items.length === limit) return { items, hasMore: true };
-      if (i < prefix) {
+      if (i < exactEnd) {
         if (position++ >= offset) items.push(item(id, true));
         continue;
       }
@@ -121,21 +119,23 @@ export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
       occupied[word >>> 5] |= 0x80000000 >>> (word & 31);
     }
     // 前方一致は複数キーにまたがる。上位ビットから読むと登録順になる。
-    for (let i = 0; i < occupied.length && items.length < limit; i++) {
+    for (let i = 0; i < occupied.length; i++) {
       let words = occupied[i];
-      while (words && items.length < limit) {
+      while (words) {
         const index = Math.clz32(words);
         words ^= 0x80000000 >>> index;
         const word = i * 32 + index;
         let bits = prefixes[word];
-        while (bits && items.length < limit) {
+        while (bits) {
           const bit = Math.clz32(bits);
           bits ^= 0x80000000 >>> bit;
-          if (position++ >= offset) items.push(item(word * 32 + bit, false));
+          if (position++ < offset) continue;
+          if (items.length === limit) return { items, hasMore: true };
+          items.push(item(word * 32 + bit, false));
         }
       }
     }
-    return { items, hasMore: count > offset + limit };
+    return { items, hasMore: false };
   }
   return { suggest, getDictionary };
 }

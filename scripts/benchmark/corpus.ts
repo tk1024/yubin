@@ -12,12 +12,12 @@ export function suggest(
   const q = normalizeAddressInput(input);
   const result = new Map<string, boolean>();
   if (!q) return result;
-  const [start, prefix, end] = postingRange(search, data.postings, q);
+  const [start, exactEnd, end] = postingRange(search, data.postings, q);
   for (let i = start; i < end; i++) {
     const packed = data.postings[i];
     if (q.length <= (packed & 255)) continue;
     const address = data.addresses[packed >>> 8];
-    if (!result.has(address)) result.set(address, i < prefix);
+    if (!result.has(address)) result.set(address, i < exactEnd);
     if (result.size === limit) break;
   }
   return result;
