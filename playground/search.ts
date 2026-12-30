@@ -35,7 +35,7 @@ export function planSearch(
   }
 }
 
-type Search = ReturnType<typeof planSearch>;
+export type Search = ReturnType<typeof planSearch>;
 
 export function snippet(search: Search) {
   let args = JSON.stringify(search.input);
