@@ -1,4 +1,3 @@
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { buildCorpus, corpus, jsonTowns } from "./address-corpus";
 import { readTowns } from "./address-data";
@@ -22,15 +21,20 @@ export async function buildSuggestIndex(dir: string) {
   return packAddressIndex(await buildCorpus(readTowns(dir)));
 }
 
-async function main() {
-  const dir = join(__dirname, "../src/__generated__");
-  const raw = join(__dirname, "../raw");
+export type TownSource = "snapshot" | "town-only" | "json";
+
+export async function writeAddressIndex(
+  raw: string,
+  dir: string,
+  source: TownSource,
+) {
   const regional = new RegionalNames();
-  const rows = process.argv.includes("--snapshot")
-    ? readTownSnapshot()
-    : process.argv.includes("--town-only")
-      ? readTowns(raw)
-      : jsonTowns(join(raw, "addresses.jsonl"));
+  const rows =
+    source === "snapshot"
+      ? readTownSnapshot(join(raw, "..", "snapshots"))
+      : source === "town-only"
+        ? readTowns(raw)
+        : jsonTowns(join(raw, "addresses.jsonl"));
   const national = await buildCorpus(regional.collect(rows));
   const { chunks, extra } = await reverseData(raw, national, regional);
   const [bytes, supplement, packed] = await withCompression((compress) => {
@@ -42,7 +46,6 @@ async function main() {
     ]);
   });
   if (supplement) packed.supplement = supplement;
-  mkdirSync(dir, { recursive: true });
   writeDictionary(dir, "address", bytes);
   writeDictionary(dir, "reverse", packChunks(packed));
   console.log(
@@ -54,4 +57,8 @@ async function main() {
   );
 }
 
-if (require.main === module) main();
+if (require.main === module) {
+  throw new Error(
+    "Rebuild all dictionaries with pnpm build:data (snapshot) or pnpm build:address-index (local data).",
+  );
+}
