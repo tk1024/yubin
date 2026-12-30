@@ -33,7 +33,7 @@ export default defineBuildConfig({
             return { id: `#dict/${name}`, external: true };
           },
         },
-        options.plugins,
+        ...options.plugins,
       ];
     },
   },

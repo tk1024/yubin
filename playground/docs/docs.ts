@@ -1,17 +1,18 @@
 import { highlightCode } from "../highlight";
 
 const en = document.documentElement.lang === "en";
-const toc = document.querySelector("details")!;
+const toc = document.querySelector("details");
+const language = document.querySelector<HTMLAnchorElement>("#language");
+if (!toc || !language) throw new Error("Missing documentation navigation");
 const mobile = matchMedia("(max-width: 800px)");
-function layout() {
+const layout = () => {
   toc.open = !mobile.matches;
-}
+};
 layout();
 mobile.addEventListener("change", layout);
 const links = [...toc.querySelectorAll("a")];
 const sections = [...document.querySelectorAll("article section")];
-const language = document.querySelector<HTMLAnchorElement>("#language")!;
-function update() {
+const update = () => {
   let current = 0;
   sections.forEach((section, i) => {
     if (section.getBoundingClientRect().top <= 110) current = i;
@@ -23,7 +24,7 @@ function update() {
     else link.removeAttribute("aria-current");
   });
   language.hash = links[current].hash;
-}
+};
 toc.addEventListener("click", (event) => {
   if (
     mobile.matches &&
@@ -91,7 +92,7 @@ for (const code of document.querySelectorAll("#postal :is(p, li) > code")) {
       ...parts.map((name) => {
         if (!definitions.has(name)) return name;
         const link = document.createElement("a");
-        link.href = "#" + name;
+        link.href = `#${name}`;
         link.textContent = name;
         return link;
       }),

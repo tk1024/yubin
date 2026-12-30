@@ -71,7 +71,7 @@ button:hover {
   color: var(--red);
 }
 [hidden] {
-  display: none !important;
+  display: none;
 }
 :focus-visible {
   outline: 3px solid #4383cf;
@@ -155,6 +155,10 @@ h1 span {
   letter-spacing: 0.025em;
 }
 .modes {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
   gap: 26px;
   border-bottom: 1px solid #d7dfe9;
   margin-bottom: 24px;

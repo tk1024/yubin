@@ -3,11 +3,11 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Editor, Icon, Results } from "./render";
 import {
+  loadLookup,
   type Mode,
+  planSearch,
   type Search,
   type SearchResult,
-  loadLookup,
-  planSearch,
   snippet,
 } from "./search";
 
@@ -162,9 +162,10 @@ function Playground() {
 
   return (
     <>
-      <div className="modes" role="group" aria-label="検索方法">
+      <fieldset className="modes" aria-label="検索方法">
         {(Object.keys(modes) as Mode[]).map((key) => (
           <button
+            type="button"
             key={key}
             data-mode={key}
             aria-pressed={key === mode}
@@ -174,7 +175,7 @@ function Playground() {
             {modes[key].title}
           </button>
         ))}
-      </div>
+      </fieldset>
       <div className="workspace">
         <section className="panel lookup" aria-label="検索">
           <form
@@ -196,6 +197,7 @@ function Playground() {
                   type="checkbox"
                   id="lite"
                   role="switch"
+                  aria-checked={lite}
                   checked={lite}
                   onChange={(event) =>
                     submit({ lite: event.currentTarget.checked })
@@ -276,7 +278,7 @@ function Playground() {
                     ? "—"
                     : result.ms < 0.01
                       ? "< 0.01 ms"
-                      : result.ms.toFixed(2) + " ms"}
+                      : `${result.ms.toFixed(2)} ms`}
                 </span>
               </span>
             </div>
@@ -294,7 +296,7 @@ function Playground() {
                   {error
                     ? "辞書を読み込めませんでした。ページを再読み込みしてください。"
                     : !search.input.trim()
-                      ? modes[search.mode].label + "を入力してください。"
+                      ? `${modes[search.mode].label}を入力してください。`
                       : "辞書を読み込んでいます…"}
                 </p>
               )}
@@ -303,13 +305,15 @@ function Playground() {
         </section>
         <Editor code={snippet(search)} json={json} copy={copy} />
       </div>
-      <div id="notice" role="status">
-        {notice}
-      </div>
+      <output id="notice">{notice}</output>
     </>
   );
 }
 
-createRoot(document.getElementById("playground")!).render(<Playground />);
-document.getElementById("credits")!.onclick = () =>
-  document.querySelector("dialog")!.showModal();
+const root = document.getElementById("playground");
+const credits = document.getElementById("credits");
+const dialog = document.querySelector("dialog");
+if (!root || !credits || !dialog)
+  throw new Error("Missing Playground elements");
+createRoot(root).render(<Playground />);
+credits.onclick = () => dialog.showModal();
