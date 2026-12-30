@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "vitest";
 import type { PostalRule } from "../../src/address/condition";
-import { decodeRules } from "../../src/address/rules";
+import { createRuleLookup, decodeRules, ruleId } from "../../src/address/rules";
 import { buildCorpus } from "../address-corpus";
 import { packRules } from "../pack-rules";
 import { reverseData } from "../reverse-data";
@@ -81,4 +81,29 @@ it("全国・補助・索引外の表記を混在させても、番号の先頭�
       (id) => supplement[id],
     ),
   ]).toEqual([...rules]);
+});
+
+it("全国と補助で同じIDを使えて、表記違いの同じ住所は共通の条件を参照する", () => {
+  const national = ["県甲市港町", "県甲市北１条", "県甲市北1条"];
+  const supplement = ["県甲市山町", "県甲市北1条"];
+  const rules = new Map<string, PostalRule[]>([
+    ["県甲市港町", [["9999999", ""]]],
+    [
+      "県甲市北1条",
+      [
+        ["0000001", "１丁目", 1],
+        ["0000002", "その他"],
+      ],
+    ],
+    ["県甲市山町", [["0000003", ""]]],
+  ]);
+  const chunks = packRules(new Map([["県", rules]]), national, supplement);
+  const lookup = createRuleLookup(chunks.県);
+  expect(lookup(ruleId(0, false), national[0])).toEqual([["9999999", ""]]);
+  expect(lookup(ruleId(0, true), supplement[0])).toEqual([["0000003", ""]]);
+  const shared = rules.get("県甲市北1条");
+  expect(lookup(ruleId(1, false), national[1])).toEqual(shared);
+  expect(lookup(ruleId(2, false), national[2])).toEqual(shared);
+  expect(lookup(ruleId(1, true), supplement[1])).toEqual(shared);
+  expect(lookup(ruleId(3, false), "県甲市別町")).toBeUndefined();
 });

@@ -1,13 +1,10 @@
 import { load } from "./__generated__/reverse.cjs";
-import type { PostalRule as Rule } from "./address/condition";
-import { nationalIndex } from "./address/national";
 import { type OfficeCandidate, officeCandidates } from "./address/office";
 import { parseAddress } from "./address/parse";
 import { resolveTowns } from "./address/resolve-towns";
-import { decodeRules } from "./address/rules";
+import { createRuleLookup } from "./address/rules";
 import { createAddressSearch } from "./address/search";
 import { chunkReader } from "./dictionary";
-import { normalizeAddressInput } from "./normalize";
 
 export type ReverseOptions = { companyName?: string };
 export type PostalCandidate =
@@ -45,20 +42,16 @@ function supplementIndex() {
   }
   return extra ?? undefined;
 }
-const cache = new Map<string, Map<string, Rule[]>>();
-function findRules(prefecture: string, address: string) {
-  let block = cache.get(prefecture);
-  if (!block) {
+const cache = new Map<string, ReturnType<typeof createRuleLookup>>();
+function findRules(prefecture: string, id: number, address: string) {
+  let lookup = cache.get(prefecture);
+  if (!lookup) {
     const bytes = reverseChunk(prefecture);
     if (!bytes) return;
-    block = decodeRules(
-      bytes,
-      nationalIndex.getDictionary().addressAt,
-      supplementIndex()?.getDictionary().addressAt,
-    );
-    cache.set(prefecture, block);
+    lookup = createRuleLookup(bytes);
+    cache.set(prefecture, lookup);
   }
-  return block.get(normalizeAddressInput(address));
+  return lookup(id, address);
 }
 
 function resolveOffice(
@@ -113,9 +106,9 @@ export function resolvePostalCode(
   const parsed = parseAddress(normalizeCityName(raw), supplementIndex());
   const towns = parsed.candidates
     .filter((c) => c.level === "town")
-    .map(({ prefecture, address }) => ({
+    .map(({ prefecture, address, ruleId }) => ({
       address,
-      rules: findRules(prefecture, address),
+      rules: findRules(prefecture, ruleId, address),
     }));
   return resolveTowns({
     towns,
