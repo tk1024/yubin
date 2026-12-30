@@ -163,6 +163,24 @@ async function pendingReverse(t) {
   return { page, route: await promise };
 }
 
+// 同じモジュールの読み込み完了と描画を待つ。ページ全体の通信状況には依存しない。
+async function finishReverse(page, route, success) {
+  const url = route.request().url();
+  if (success) await route.continue();
+  else await route.abort();
+  const loaded = await page.evaluate(async (url) => {
+    const ok = await import(url).then(
+      () => true,
+      () => false,
+    );
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    return ok;
+  }, url);
+  assert.equal(loaded, success);
+}
+
 test("辞書を読み込めなかった場合は失敗を表示して前のJSONを消す", async (t) => {
   const { page, route } = await pendingReverse(t);
   await route.abort();
@@ -178,9 +196,7 @@ for (const success of [true, false]) {
     const { page, route } = await pendingReverse(t);
     await page.locator('[data-mode="postal"]').click();
     await checkResult(page, '"yubin"', getAddress("150-0001"));
-    if (success) await route.continue();
-    else await route.abort();
-    await page.waitForLoadState("networkidle");
+    await finishReverse(page, route, success);
     assert.match(await page.locator("#output").textContent(), /神宮前/);
     await checkResult(page, '"yubin"', getAddress("150-0001"));
   });
@@ -194,7 +210,6 @@ test("辞書を読み込んでいる間に入力を始めると古い結果を�
       new InputEvent("input", { bubbles: true, isComposing: true }),
     );
   });
-  await route.continue();
-  await page.waitForLoadState("networkidle");
+  await finishReverse(page, route, true);
   assert.equal(await page.locator("#json").textContent(), "");
 });
