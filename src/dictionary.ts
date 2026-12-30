@@ -1,4 +1,4 @@
-// 辞書ごとに必要になるまでファイルを開かない。各チャンクの圧縮データはコピーしない。
+// 辞書ごとに必要になるまでファイルを開かない。展開後の各チャンクはコピーしない。
 export function chunkReader(load: () => Uint8Array) {
   let chunks: Map<string, Uint8Array> | undefined;
   return (key: string) => {

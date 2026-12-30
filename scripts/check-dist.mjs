@@ -46,15 +46,44 @@ for (const load of [require, (path) => import(path)]) {
 }
 loadChunks.mock.restore();
 
-// 軽量版単独のブラウザバンドルに読み仮名辞書を含めない。
-const { metafile } = buildSync({
-  entryPoints: ["yubin/lite"],
-  platform: "browser",
-  bundle: true,
-  write: false,
-  metafile: true,
-  logOverride: { "ignored-bare-import": "silent" },
-});
-const inputs = Object.keys(metafile.inputs);
-assert.ok(inputs.some((path) => path.includes("/chunks.bin")));
-assert.ok(!inputs.some((path) => path.includes("/kana.bin")));
+// 辞書と復元器は必要な入口にだけ含め、併用時には同じものを共有する。
+const entries = {
+  yubin: ["chunks", "kana", "offices"],
+  "yubin/lite": ["chunks", "offices"],
+  "yubin/normalize": [],
+  "yubin/suggest": ["address"],
+  "yubin/reverse": ["address", "offices", "reverse"],
+};
+function checkDictionaries(names, expected) {
+  const { metafile } = buildSync({
+    stdin: {
+      contents: names
+        .map(
+          (name, i) =>
+            `import * as api${i} from "${name}"; Object.assign(globalThis, api${i});`,
+        )
+        .join("\n"),
+      resolveDir: process.cwd(),
+    },
+    platform: "browser",
+    bundle: true,
+    write: false,
+    metafile: true,
+    logOverride: { "ignored-bare-import": "silent" },
+  });
+  const inputs = Object.keys(Object.values(metafile.outputs)[0].inputs);
+  const files = inputs.flatMap(
+    (path) => path.match(/\/(\w+)\.bin\b/)?.[1] ?? [],
+  );
+  assert.deepEqual(files.sort(), expected);
+  assert.equal(
+    inputs.filter((p) => p.endsWith("/kotopack.mjs")).length,
+    Number(expected.length > 0),
+  );
+}
+for (const [name, expected] of Object.entries(entries))
+  checkDictionaries([name], expected);
+checkDictionaries(
+  Object.keys(entries),
+  [...new Set(Object.values(entries).flat())].sort(),
+);

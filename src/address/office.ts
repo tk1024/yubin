@@ -1,5 +1,4 @@
 import { load } from "../__generated__/offices.cjs";
-import { chunkReader } from "../dictionary";
 import { normalizeAddressInput } from "../normalize";
 import { createOfficeTable } from "./office-table";
 
@@ -11,7 +10,7 @@ export type OfficeCandidate = {
   condition: "";
 };
 
-export const officeTable = createOfficeTable(chunkReader(load));
+export const officeTable = createOfficeTable(load);
 
 export function officeCandidates(
   address: string,

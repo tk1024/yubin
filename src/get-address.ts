@@ -1,6 +1,6 @@
 import { load as loadKana } from "./__generated__/kana.cjs";
 import { officeTable } from "./address/office";
-import { chunkReader } from "./dictionary";
+import { createKanaReader } from "./kana";
 import { normalizePostalCode } from "./normalize";
 import { createPostalTable } from "./parse-chunk";
 import { postalBlocks } from "./postal-blocks";
@@ -9,7 +9,7 @@ import type { Address } from "./types";
 const lookup = createPostalTable(
   postalBlocks,
   officeTable.lookup,
-  chunkReader(loadKana),
+  createKanaReader(loadKana, postalBlocks, officeTable.lookup),
 );
 
 /**

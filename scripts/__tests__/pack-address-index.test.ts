@@ -41,15 +41,70 @@ it("完全一致を残し、続きは直前の前方一致の範囲に絞る", a
   expect(parseAddress("ABD町", index).place?.raw).toBe("ABD町");
 });
 
-it("正負の大きな住所ID差分を復元する", async () => {
-  const data = await buildCorpus(
-    Array.from({ length: 8300 }, (_, i) => ({
+it("離れた親に戻り、登録順と辞書順の異なる町名を復元する", async () => {
+  const data = await buildCorpus([
+    { ...base, city: "甲市", town: "北" },
+    ...Array.from({ length: 8300 }, (_, i) => ({
       ...base,
       town: String(i % 2 ? 8300 - i : i).padStart(4, "0"),
     })),
-  );
+    { ...base, city: "甲市", town: "南" },
+  ]);
   const index = decodeAddressIndex(packAddressIndex(data));
   expect(index.postings).toEqual(data.payload.postings);
+});
+
+it("先頭文字の検索順にかかわらず、各区間のキー位置と候補順が元の辞書に一致する", async () => {
+  const data = await buildCorpus([
+    { ...base, city: "大市", town: "大町北" },
+    { ...base, city: "大市", town: "大町" },
+    { ...base, city: "小市", town: "大町" },
+    { ...base, city: "大市", town: "１－２" },
+    { ...base, city: "小市", town: "1-2" },
+    { ...base, city: "小市", town: "𠮷" },
+  ]);
+  const bytes = packAddressIndex(data);
+  const { search, postings } = createAddressSearch(bytes).getDictionary();
+  const { keys, payload } = data;
+  expect(search("未登録")).toEqual([0, 0, false]);
+  for (const q of ["𠮷", "東", "1", "大町", "小", "大"]) {
+    const start = keys.findIndex((key) => key.startsWith(q));
+    const stop = start + keys.filter((key) => key.startsWith(q)).length;
+    expect(search(q)).toEqual([start, stop, keys[start] === q]);
+    expect(postings.slice(start, stop + 1)).toEqual(
+      payload.postings.slice(start, stop + 1),
+    );
+    expect(postings.slice(postings[start], postings[stop])).toEqual(
+      payload.postings.slice(payload.postings[start], payload.postings[stop]),
+    );
+  }
+  expect(postings).toEqual(payload.postings);
+});
+
+it("共通部分と残りの長さの組が255種類を超えても復元できる", async () => {
+  const rows = ["", "町"].flatMap((suffix) =>
+    Array.from({ length: 254 }, (_, i) => ({
+      ...base,
+      town: "東".repeat(i + 1) + suffix,
+    })),
+  );
+  const data = await buildCorpus(rows);
+  const bytes = packAddressIndex(data);
+  const index = decodeAddressIndex(bytes);
+  expect(index.postings).toEqual(data.payload.postings);
+  expect(() => decodeAddressIndex(bytes.subarray(0, -1))).toThrow();
+});
+
+it("検索の正規化で空白を除くときも表示住所の各欄を保持する", async () => {
+  const data = await buildCorpus([
+    { ...base, city: " 甲市", town: " １ー２ " },
+    { ...base, city: "乙市 ", town: "1-2" },
+  ]);
+  const result = createAddressSearch(packAddressIndex(data)).suggest("1-2");
+  expect(result.items.map(({ city, town }) => [city, town])).toEqual([
+    [" 甲市", " １ー２ "],
+    ["乙市 ", "1-2"],
+  ]);
 });
 
 it("住所から復元できないキーを配布前に検出する", async () => {

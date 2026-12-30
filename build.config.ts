@@ -74,3 +74,8 @@ for (const dict of dictionaries) {
     copyFileSync(`src/__generated__/${file}`, `dist/data/${file}`);
   }
 }
+
+for (const ext of ["cjs", "mjs"]) {
+  const file = `kotopack.${ext}`;
+  copyFileSync(`src/__generated__/${file}`, `dist/data/${file}`);
+}

@@ -9,8 +9,7 @@ import {
 import { join } from "node:path";
 import { type Manifest, parseManifest } from "./release-plan";
 import { withStaging } from "./stage-files";
-
-const dictionaries = ["chunks", "kana", "offices", "address", "reverse"];
+import { dictionaries } from "./write-dictionary";
 
 // 反映中は辞書をいったん退避し、取得記録が揃ってから新しい辞書を公開する。
 export async function stageDictionaries(
@@ -28,13 +27,14 @@ export async function stageDictionaries(
   return withStaging(stage, recovery, async (move) => {
     mkdirSync(next);
     const data = parseManifest(await generate(next));
-    for (const name of dictionaries) {
-      for (const ext of ["bin", "cjs", "mjs", "d.cts"]) {
-        const file = join(next, `${name}.${ext}`);
-        const stat = statSync(file);
-        if (!stat.isFile() || !stat.size)
-          throw new Error(`Invalid file: ${file}`);
-      }
+    const files = dictionaries.flatMap((name) =>
+      ["bin", "cjs", "mjs", "d.cts"].map((ext) => `${name}.${ext}`),
+    );
+    for (const file of [...files, "kotopack.cjs", "kotopack.mjs"]) {
+      const path = join(next, file);
+      const stat = statSync(path);
+      if (!stat.isFile() || !stat.size)
+        throw new Error(`Invalid file: ${path}`);
     }
     writeFileSync(metadata, `${JSON.stringify(data, null, 2)}\n`);
     if (existsSync(manifest) && !statSync(manifest).isFile())

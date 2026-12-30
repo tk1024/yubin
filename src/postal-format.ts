@@ -15,11 +15,33 @@ export const OLD_PREFIX_5 = 1;
 
 export type City = [jis: string, prefecture: string, city: string];
 export type OldCode = typeof OLD_PREFIX_3 | typeof OLD_PREFIX_5 | string;
-export type PostalText = [
-  cities: (string | City)[],
-  oldCodes: OldCode[],
-  towns: (string | number)[],
-  officeCities: (string | City)[],
-  officeOldCodes: OldCode[],
-  postOffices: string[],
-];
+
+// 共通町域を参照する行は 0。それ以外は直前の非共通町域から残す前後の長さと
+// 差し替える文字数を一つの整数にまとめ、上限以上の分を後続の可変長整数にする。
+export const LITERAL_MAX = 10;
+export const PREFIX_MAX = 4;
+export const SUFFIX_MAX = 3;
+
+// 郵便番号の上2桁ごとに区切り、同じ列を全国分まとめて保存する。
+// 行数は標準では flags、事業所では codeTypes のバイト数から分かる。
+export const POSTAL_COLUMNS = [
+  "cities",
+  "officeCities",
+  "codes",
+  "cityIds",
+  "flags",
+  "oldCodes",
+  "officeCodes",
+  "officeCityIds",
+  "townLengths",
+  "nameLengths",
+  "codeTypes",
+  "officeOldCodes",
+  "postOffices",
+  "labelLengths",
+  "labels",
+  "townEdits",
+  "commonIds",
+  "townText",
+] as const;
+export type PostalColumns = Record<(typeof POSTAL_COLUMNS)[number], Uint8Array>;
