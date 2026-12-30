@@ -295,6 +295,8 @@ for (const b of document.querySelectorAll<HTMLButtonElement>("[data-mode]")) {
 }
 query.oninput = (event) => {
   revision++;
+  // 再検索を待つ間やIME変換中に、前の候補やページ送りで入力を上書きしない。
+  for (const button of output.querySelectorAll("button")) button.disabled = true;
   inputs[mode] = query.value;
   clearTimeout(timer);
   offset = 0;
