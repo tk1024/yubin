@@ -1,13 +1,14 @@
 import { normalizeAddressInput } from "../normalize";
 import { nationalIndex } from "./national";
 import { numberLength } from "./number";
+import { ruleId } from "./rules";
 import type { SuggestItem } from "./search";
 
 type Index = typeof nationalIndex;
 
 // 入力の先頭から辞書にある間だけ伸ばす。前方一致だけの町名は採用しない。
 function longestPlace(text: string, index: Index) {
-  const candidates: SuggestItem[] = [];
+  const candidates: (SuggestItem & { ruleId: number })[] = [];
   if (!text) return { length: 0, candidates };
   const { search, postings, item } = index.getDictionary();
   let length = 0;
@@ -24,7 +25,11 @@ function longestPlace(text: string, index: Index) {
   if (length) {
     // 表示件数で切らず、同名の別地域・別階層を残す。
     for (let j = postings[key]; j < postings[key + 1]; j++) {
-      candidates.push(item(postings[j] >>> 8, true));
+      const id = postings[j] >>> 8;
+      candidates.push({
+        ...item(id, true),
+        ruleId: ruleId(id, index !== nationalIndex),
+      });
     }
   }
   return { length, candidates };

@@ -15,11 +15,12 @@ export function packRules(
   national: string[],
   supplement: string[],
 ) {
-  const ids = new Map<string, [source: number, id: number]>();
+  const ids = new Map<string, [source: number, id: number] | null>();
   [national, supplement].forEach((addresses, source) => {
     addresses.forEach((address, id) => {
       const key = normalizeAddressInput(address);
-      if (!ids.has(key)) ids.set(key, [source, id]);
+      // 正規化で同じ住所になる複数のIDには例外欄から共通の条件を返す。
+      ids.set(key, ids.has(key) ? null : [source, id]);
     });
   });
 
@@ -35,7 +36,7 @@ export function packRules(
     const previous = [0, 0, 0];
     let code = 0;
     for (const [address, rules] of block) {
-      // どちらの索引でも再現できない表記だけを保存する。
+      // 単一の住所IDで表せない場合だけ表記を保存する。
       const [source, id] = ids.get(address) ?? [
         2,
         exceptions.push(address) - 1,

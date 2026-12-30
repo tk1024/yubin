@@ -9,12 +9,12 @@ function signed(value: number) {
   return (value >>> 1) ^ -(value & 1);
 }
 
-// 都道府県単位で展開する。全国・補助索引から参照する住所だけを復元する。
-export function decodeRules(
-  packed: Uint8Array,
-  national: (id: number) => string,
-  supplement?: (id: number) => string,
-) {
+// 全国・補助索引で重複する住所IDを区別する。住所IDは24ビット以内。
+export function ruleId(id: number, supplement: boolean) {
+  return id * 2 + Number(supplement);
+}
+
+function unpackRules(packed: Uint8Array) {
   const bytes = inflateSync(packed);
   const start = new DataView(
     bytes.buffer,
@@ -36,28 +36,74 @@ export function decodeRules(
     decoder.decode(bytes.subarray(start)),
   );
 
-  const addresses = [national, supplement, (id: number) => exceptions[id]];
+  // 列の差分をその場で戻し、各住所の条件が始まる行を記録する。
+  const rows = new Map<number | string, number>();
   const ids = [0, 0, 0];
-  const result = new Map<string, PostalRule[]>();
-  let code = 0,
-    row = 0;
+  let row = 0;
   for (let i = 0; i < sources.length; i++) {
     const source = sources[i];
     ids[source] += signed(deltas[i]);
-    const address = addresses[source]?.(ids[source]);
-    if (address === undefined) throw new Error("Invalid address reference");
-    const key = source === 2 ? address : normalizeAddressInput(address);
+    const id = ids[source];
+    if (
+      source > 2 ||
+      id < 0 ||
+      id >= (source === 2 ? exceptions.length : 2 ** 24)
+    )
+      throw new Error("Invalid address reference");
+    const key = source === 2 ? exceptions[id] : ruleId(id, source === 1);
+    rows.set(key, i);
+    const count = counts[i];
+    counts[i] = row;
+    row += count;
+  }
+  let code = 0;
+  for (let i = 0; i < codes.length; i++) {
+    code += signed(codes[i]);
+    codes[i] = code;
+  }
+
+  function rulesAt(i: number) {
     const rules: PostalRule[] = [];
-    for (let j = 0; j < counts[i]; j++, row++) {
-      code += signed(codes[row]);
-      const postalCode = String(code).padStart(7, "0");
-      const attr = attributes[row];
+    const end = counts[i + 1] ?? codes.length;
+    for (let j = counts[i]; j < end; j++) {
+      const postalCode = String(codes[j]).padStart(7, "0");
+      const attr = attributes[j];
       const condition = conditions[attr >>> 1];
       rules.push(
         attr & 1 ? [postalCode, condition, 1] : [postalCode, condition],
       );
     }
-    result.set(key, rules);
+    return rules;
+  }
+  return { rows, rulesAt, hasExceptions: exceptions.length > 0 };
+}
+
+// 住所の復元は検索側で済んでいる。条件の配列は該当する町域についてだけ作る。
+export function createRuleLookup(packed: Uint8Array) {
+  const { rows, rulesAt, hasExceptions } = unpackRules(packed);
+  return (id: number, address: string) => {
+    let i = rows.get(id);
+    if (i === undefined && hasExceptions)
+      i = rows.get(normalizeAddressInput(address));
+    return i === undefined ? undefined : rulesAt(i);
+  };
+}
+
+// 生成時の全件照合用。実行時の逆引きではこのMapを作らない。
+export function decodeRules(
+  packed: Uint8Array,
+  national: (id: number) => string,
+  supplement?: (id: number) => string,
+) {
+  const { rows, rulesAt } = unpackRules(packed);
+  const result = new Map<string, PostalRule[]>();
+  for (const [key, i] of rows) {
+    if (typeof key === "string") result.set(key, rulesAt(i));
+    else {
+      const address = (key % 2 ? supplement : national)?.(key >>> 1);
+      if (address === undefined) throw new Error("Invalid address reference");
+      result.set(normalizeAddressInput(address), rulesAt(i));
+    }
   }
   return result;
 }
