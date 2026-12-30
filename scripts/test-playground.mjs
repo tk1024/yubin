@@ -163,22 +163,24 @@ async function pendingReverse(t) {
   return { page, route: await promise };
 }
 
-// 同じモジュールの読み込み完了と描画を待つ。ページ全体の通信状況には依存しない。
+// ページ全体の通信状況に依存せず、保留したリクエストの完了と描画を待つ。
 async function finishReverse(page, route, success) {
-  const url = route.request().url();
+  const request = route.request();
   if (success) await route.continue();
   else await route.abort();
-  const loaded = await page.evaluate(async (url) => {
-    const ok = await import(url).then(
-      () => true,
-      () => false,
-    );
-    await new Promise((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(resolve)),
-    );
-    return ok;
-  }, url);
-  assert.equal(loaded, success);
+  const response = await request.response();
+  if (success) {
+    assert.ok(response?.ok());
+    await response.finished();
+  } else {
+    assert.equal(response, null);
+  }
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
 }
 
 test("辞書を読み込めなかった場合は失敗を表示して前のJSONを消す", async (t) => {
