@@ -64,7 +64,10 @@
     "build:address": "tsx scripts/address-data.ts",
     "build:address-index": "tsx scripts/build-data.ts && tsx scripts/build-address-index.ts",
     "bench:address": "tsx scripts/benchmark/run.ts",
+    "size:browser": "node scripts/bundle-size.mjs",
     "build:data": "tsx scripts/build-data.ts && tsx scripts/build-address-index.ts --snapshot",
+    "playground": "vite playground --base /yubin/",
+    "build:playground": "tsc -p playground && vite build playground --base /yubin/",
     "build": "unbuild && node scripts/check-dist.mjs",
     "prepublishOnly": "pnpm build:data && pnpm build",
     "test": "vitest run",
@@ -76,9 +79,12 @@
     "@biomejs/biome": "^2.4.6",
     "@gfx/zopfli": "1.0.15",
     "@types/node": "^25.3.5",
+    "esbuild": "0.27.3",
+    "marked": "^17.0.6",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "unbuild": "^3.6.1",
+    "vite": "8.3.4",
     "vitest": "^5.1.0"
   },
   "dependencies": {
