@@ -15,6 +15,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Test lockfile comparison
+        run: ruby .github/scripts/test-dependency-diff.rb
+
+      - name: Compare locked package versions
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        run: |
+          git show "$BASE_SHA:pnpm-lock.yaml" > "$RUNNER_TEMP/base.yaml"
+          ruby .github/scripts/dependency-diff.rb "$RUNNER_TEMP/base.yaml" pnpm-lock.yaml "$RUNNER_TEMP/added.json"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Test publication time checks
+        run: node --test .github/scripts/test-release-age.mjs
+
+      - name: Check 72-hour cooldown before installing dependencies
+        run: node .github/scripts/check-release-age.mjs "$RUNNER_TEMP/added.json"
+
   lint:
     needs: dependencies
     runs-on: ubuntu-latest
@@ -109,31 +137,3 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
-
-  dependencies:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Test lockfile comparison
-        run: ruby .github/scripts/test-dependency-diff.rb
-
-      - name: Compare locked package versions
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-        run: |
-          git show "$BASE_SHA:pnpm-lock.yaml" > "$RUNNER_TEMP/base.yaml"
-          ruby .github/scripts/dependency-diff.rb "$RUNNER_TEMP/base.yaml" pnpm-lock.yaml "$RUNNER_TEMP/added.json"
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: .nvmrc
-
-      - name: Test publication time checks
-        run: node --test .github/scripts/test-release-age.mjs
-
-      - name: Check 72-hour cooldown before installing dependencies
-        run: node .github/scripts/check-release-age.mjs "$RUNNER_TEMP/added.json"
