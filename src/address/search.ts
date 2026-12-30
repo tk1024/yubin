@@ -83,18 +83,35 @@ export function createAddressSearch(source: Uint8Array | (() => Uint8Array)) {
     const exactIds: number[] = [],
       prefixIds: number[] = [];
     const seen = new Set<number>();
+    const end = offset + limit;
+    let cutoff = Infinity;
     for (const { id, exact } of matches(search, postings, q)) {
       const key = displayId(id);
       if (seen.has(key)) continue;
       seen.add(key);
-      (exact ? exactIds : prefixIds).push(id);
+      // 完全一致でページが埋まった場合は、次の異なる住所で hasMore が決まる。
+      if (exactIds.length === end) break;
+      if (exact) {
+        exactIds.push(id);
+        continue;
+      }
+      // 後続のキーに登録順の早い候補があるため、前方一致は最後まで走査する。
+      // 必要数の2倍たまるたびに上位だけを残し、その末尾を次の足切りに使う。
+      if (id >= cutoff) continue;
+      prefixIds.push(id);
+      const needed = end - exactIds.length;
+      if (prefixIds.length === 2 * needed) {
+        prefixIds.sort((a, b) => a - b);
+        prefixIds.length = needed;
+        cutoff = prefixIds[needed - 1];
+      }
     }
     prefixIds.sort((a, b) => a - b);
     const items = exactIds
       .concat(prefixIds)
-      .slice(offset, offset + limit)
+      .slice(offset, end)
       .map((id, i) => item(id, offset + i < exactIds.length));
-    return { items, hasMore: seen.size > offset + limit };
+    return { items, hasMore: seen.size > end };
   }
   return { suggest, getDictionary };
 }

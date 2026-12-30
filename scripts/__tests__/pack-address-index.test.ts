@@ -90,4 +90,8 @@ it("階層の区切りが違っても同じ表示住所は一度だけ数え、�
     { city: "甲市", ward: "北区", town: "桜町" },
   ]);
   expect(suggest("桜", { offset: 1 }).items).toEqual([]);
+  expect(suggest("桜町", { limit: 1 })).toMatchObject({
+    items: [{ match: "exact", city: "甲市", ward: "北区" }],
+    hasMore: false,
+  });
 });
