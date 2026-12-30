@@ -1,0 +1,129 @@
+# yubin の開発と運用
+
+[README](../README.md) · [English](./development.en.md)
+
+## バンドルサイズの測定
+
+`pnpm build` の後に `pnpm size:browser` を実行します。全公開 API を含むブラウザ向けコードを esbuild で最小化し、gzip レベル6で圧縮したサイズも測定します（1 KB = 1,000 B）。
+
+## 辞書の構成と更新
+
+データはビルド時に deflate 圧縮し、ESM と CommonJS で共有する辞書として `dist/data/` に同梱します。
+
+### バイナリ辞書の構成
+
+| ファイル | 内容 | 利用する機能 |
+|---|---|---|
+| `chunks.bin` | 郵便番号の上2桁ごとのデータ、自治体名と頻出する町域名の辞書 | 順引き |
+| `kana.bin` | 都道府県名・市区町村名・町域名・事業所名の読み仮名 | 通常版の順引き |
+| `offices.bin` | 事業所名の長さごとにまとめた名称と所在地 | 順引き・逆引き |
+| `address.bin` | 全国の住所と検索索引 | サジェスト・逆引き |
+| `reverse.bin` | 都道府県別の郵便番号・条件と補助住所索引 | 逆引き |
+
+順引きでは、事業所の番号に一致したときだけ該当する事業所名のグループを展開します。逆引きでは、全国・補助の住所をIDで参照します。各ファイルは同じビルドで生成した組み合わせで使用してください。
+
+### 全国町字マスターの更新
+
+通常のビルドでは、Git に保存した `snapshots/towns.jsonl.br` を使います。海外の GitHub Actions から公式 ZIP を取得すると地域制限で失敗するため、町字データの更新を日本郵便の日次更新から分けています。
+
+`pnpm check:towns` はデジタル庁の[公開カタログ](https://dataset.address-br.digital.go.jp/api/feed/dcat-us/1.1.json)の説明欄にある最終更新日と、保存した ZIP の `Last-Modified` を比較します。GitHub Actions でも毎日 9:53 JST に確認し、新しい版ごとに一度だけ Issue を作成します。配布 URL や日付を特定できない場合はチェックが失敗します。
+
+更新時は、公式 ZIP を取得できる国内の環境で依存関係をインストールし、次のコマンドを実行します。
+
+```bash
+pnpm update:towns
+pnpm download:data
+pnpm build:data
+pnpm test
+git diff -- snapshots/towns.json
+```
+
+`update:towns` は公式 ZIP を検証し、廃止行を除き、都道府県・郡・市区町村・区・町名・逆引き用の小字・京都の通り名をこの順に配列にします。重複を初出順にまとめ、1行1配列の JSON を Brotli で圧縮します。元の ZIP と CSV は保存対象にしません。
+
+`snapshots/towns.json` に取得 URL、配布元の更新日時、ZIP・CSV・圧縮データの SHA-256、CSV の行数と圧縮前のレコード数を記録します。更新時はこのファイルと `towns.jsonl.br` を一緒に PR に含めてください。同じ版が配布されている間は再生成して `git diff --exit-code -- snapshots/` で照合できます。公式 ZIP の差し替え後は元ファイルを保管していないため、過去の版を公式サイトから再取得できるとは限りません。
+
+### 開発用の住所データ
+
+町字IDと郵便番号の対応を検証する中間データの生成には、日本郵便の2ファイルとデジタル庁の全国町字マスター、町字・郵便番号変換表を使います。依存関係をインストールしてから次の順で実行してください。
+
+```bash
+pnpm download:address
+pnpm build:address
+```
+
+生成先は `raw/addresses.jsonl` です。各行の `source` で内容を区別します。
+
+| source | 内容 |
+|---|---|
+| `ken_all` / `jigyosyo` | 同じ番号の別町域や事業所も残した日本郵便の全行 |
+| `town` | 自治体コードと町字IDで照合した有効な町字。京都の通り名は `kyotoStreet` に分離 |
+| `unmatched` | 町字IDが空、同じ自治体の標準番号がない、または有効な町字が見つからない対応情報 |
+| `manifest` | 最終行に各種別の件数と入力CSV 4件のSHA-256を記録 |
+
+`town.postalCodes` は候補の配列です。空の場合は未対応を表し、複数の場合は丁目・番地などの条件を確認する必要があります。
+この中間データは npm パッケージや日次公開の対象に含めていません。
+
+町字マスターの取得先は2026年12月時点の形式です。[デジタル庁のシステム更改](https://www.digital.go.jp/policies/base_registry_address/csv-format-change)後は旧形式の更新が止まるため、継続して最新版を使うには取得先と列定義の見直しが必要です。
+
+中間データと日本郵便の標準・事業所CSVから辞書を作る場合は、続けて `pnpm build:address-index` を実行します。`src/__generated__/` に `chunks.bin`、`kana.bin`、`address.bin`、`reverse.bin`、`offices.bin` と読み込み用のモジュールが生成されます。
+
+### 順引き・サジェスト・逆引き用データの取得と検証
+
+```bash
+pnpm install --frozen-lockfile
+pnpm download:data
+pnpm build:data
+pnpm typecheck && pnpm test && pnpm build
+```
+
+`download:data` は日本郵便の2ファイルを取得し、HTTP応答、ZIP、文字コード、CSVの形式と最低件数を検証します。
+`build:data` は、町字の圧縮データの SHA-256 とレコード数を検証し、順引き・サジェスト・逆引きの辞書を生成し、日本郵便の2ファイルのSHA-256と収録件数を `postal-data.json` に記録します。
+このファイルはnpmパッケージにも同梱されるため、収録データを確認できます。
+
+辞書生成時は、従来のDEFLATEとZopfli（5反復）の出力を比較し、小さい方を採用します。全国住所・補助住所のZIPは内部のファイルごとに比較し、再構築後のZIP全体が大きくなる場合も元の形式を保持します。各辞書の展開結果が再圧縮前と一致することをビルド時に検証します。
+
+Zopfliは開発依存のWebAssembly版を使い、最大8ワーカーで実行します。利用側のアプリでは従来どおり `fflate` で展開できます。
+
+日次更新は `.github/workflows/release.yml` に集約しています。毎日9:23 JSTに以下を実行します。
+
+1. 日本郵便の2ファイルを取得し、Git に保存した町字データと合わせて検証します。
+2. npmの最新公開版に同梱された `postal-data.json` と比較します。旧版にこのファイルがない場合は、初回更新として扱います。
+3. データに変更があればパッチ版を選び、lint・型チェック・テスト・ビルドを実行します。
+4. 検証後にバージョンと取得記録をmainへコミットし、npmに公開してGitHub Releaseを作成します。
+
+全国町字マスターだけの変更は公開判定に含めず、次のパッケージ公開時に反映します。npm公開が失敗しても、次回は実際の公開版と比較するため再試行できます。
+npmの公開要求が成功した後も、公開前のスキャンで取得可能になるまで時間がかかります。
+このワークフローは、公開要求が成功した実行に限り30秒間隔で最大30分待機します。
+期限内に取得できなければ、サマリーに「受付済み・取得未確認」と記録して停止します。
+その際は、対象バージョンがnpmで取得可能になったことを確認してからワークフローを再実行してください。
+GitHub Releaseの作成だけが失敗したときは、次版を公開する前に作成を再試行します。
+タグの対象にはnpmが記録した公開元コミットを使用するため、その後mainが進んでも公開元を保持できます。
+取得やnpmの照会に失敗した場合は、その実行を失敗にして公開を止めます。
+取得から公開まで同じCSVを使用します。
+
+GitHubの非活動による定期実行停止を防ぐため、変更のない月も取得記録をmainへ月1回コミットします。
+このため、Actionsの `contents: write` とmainへの書き込み許可が必要です。
+ブランチ保護で書き込みを制限する場合は、運用に合わせて更新方法を変更してください。
+
+npmのTrusted Publisherは、既存の `release.yml` を使用します。
+Actionsの `Release and update postal data` から手動実行することもできます。
+`v*` タグによる手動リリースも引き続き使えます。タグ名と `package.json` のバージョンを一致させてください。
+mainの `package.json` を公開済みの版より大きいバージョンに更新したときも、次回の定期実行で公開します。
+データ変更だけを公開する運用では、npmの `latest` を最新の正式版に保ってください。
+実行の成否に加えて、サマリーの公開バージョンと取得データのハッシュを確認できます。
+
+## Playground の開発
+
+ローカルで試す場合は、リポジトリのルートで以下を実行してください。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm download:data
+pnpm build:data
+pnpm build
+pnpm playground
+```
+
+サイトだけを変更する場合、2回目からは `pnpm playground` で起動できます。ライブラリの変更は `pnpm build` で反映します。
+
+`pnpm build:playground` は GitHub Pages 用の静的サイトを `playground/dist/` に生成します。配信元を GitHub Actions に設定すると、`main` へのプッシュ時に `.github/workflows/pages.yml` がサイトをビルドして配信します。
