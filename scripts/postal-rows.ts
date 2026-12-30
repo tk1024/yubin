@@ -29,6 +29,13 @@ export function parseCsvLine(line: string, location: string): string[] {
   return result;
 }
 
+function readBit(cols: string[], index: number, location: string): 0 | 1 {
+  const value = cols[index];
+  if (value === "0") return 0;
+  if (value === "1") return 1;
+  throw new Error(`${location}:${index + 1}: expected 0 or 1`);
+}
+
 export function* readKenAll(dir: string): Generator<KenAllAddress> {
   const lines = readFileSync(join(dir, "utf_ken_all.csv"), "utf8")
     .trimEnd()
@@ -54,10 +61,10 @@ export function* readKenAll(dir: string): Generator<KenAllAddress> {
       prefecture: cols[6],
       city: cols[7],
       town: cols[8],
-      multiPostalCode: cols[9] === "1",
-      koazabanchi: cols[10] === "1",
-      chome: cols[11] === "1",
-      multiTown: cols[12] === "1",
+      multiPostalCode: readBit(cols, 9, location) === 1,
+      koazabanchi: readBit(cols, 10, location) === 1,
+      chome: readBit(cols, 11, location) === 1,
+      multiTown: readBit(cols, 12, location) === 1,
     };
   }
 }
@@ -88,7 +95,7 @@ export function* readJigyosyo(dir: string): Generator<JigyosyoAddress> {
       companyName: cols[2],
       companyNameKana: cols[1],
       postOffice: cols[9],
-      codeType: cols[10] === "1" ? 1 : 0,
+      codeType: readBit(cols, 10, location),
     };
   }
 }
