@@ -77,9 +77,7 @@ type SummaryProps = {
   title: string;
   reading: string;
   copyText?: string;
-  disabled: boolean;
-  copy: Copy;
-};
+} & Pick<Actions, "copy" | "disabled">;
 function Summary({
   symbol,
   title,
@@ -114,10 +112,7 @@ function Forward({
   input,
   copy,
   disabled,
-}: { value: Address | LiteAddress | null; input: string } & Pick<
-  Actions,
-  "copy" | "disabled"
->) {
+}: { value: Address | LiteAddress | null; input: string } & Actions) {
   if (!value)
     return (
       <p className="hint">
@@ -177,10 +172,7 @@ function Reverse({
   select,
   disabled,
   copy,
-}: { result: PostalCodeResult } & Pick<
-  Actions,
-  "select" | "disabled" | "copy"
->) {
+}: { result: PostalCodeResult } & Actions) {
   if (result.status === "notFound")
     return (
       <p className="hint">
@@ -244,10 +236,7 @@ function Suggestions({
   select,
   goToPage,
   disabled,
-}: { result: Extract<SearchResult, { mode: "suggest" }> } & Pick<
-  Actions,
-  "select" | "goToPage" | "disabled"
->) {
+}: { result: Extract<SearchResult, { mode: "suggest" }> } & Actions) {
   const {
     page: { offset, limit },
     value: { items, hasMore },
