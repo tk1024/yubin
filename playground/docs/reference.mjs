@@ -1,27 +1,46 @@
 import { marked } from "marked";
 
 // 日英で共通の掲載順、関数名、Playgroundの遷移先。
+const reverseDemo = { hash: "reverse", name: "resolvePostalCode" };
 const pages = [
   ["features", "特徴", "Features"],
   ["start", "はじめに", "Quick start"],
   ["sizes", "バンドルサイズ", "Bundle size"],
-  ["postal", "郵便番号から住所", "Postal code lookup", "getAddress", "postal"],
+  [
+    "postal",
+    "郵便番号から住所",
+    "Postal code lookup",
+    "getAddress",
+    { hash: "postal" },
+  ],
   [
     "lite",
     "読み仮名を省いた住所検索",
     "Lightweight lookup",
     "getAddress",
-    "lite",
+    { hash: "lite" },
   ],
-  ["reverse", "住所から郵便番号", "Reverse lookup", "getPostalCode", "reverse"],
+  [
+    "reverse",
+    "住所から郵便番号",
+    "Reverse lookup",
+    "getPostalCode",
+    reverseDemo,
+  ],
   [
     "resolve",
     "郵便番号の候補と判定理由",
     "Postal code candidates",
-    "resolvePostalCode",
-    "reverse",
+    reverseDemo.name,
+    reverseDemo,
   ],
-  ["suggest", "住所サジェスト", "Address suggestions", "suggest", "suggest"],
+  [
+    "suggest",
+    "住所サジェスト",
+    "Address suggestions",
+    "suggest",
+    { hash: "suggest" },
+  ],
   [
     "normalize-postal",
     "郵便番号の正規化",
@@ -63,6 +82,12 @@ function parseSections(markdown, locale) {
       token.type === "html" &&
       token.raw.trim().match(/^<!-- docs:([\w-]+) -->$/);
     if (!marker) {
+      marked.walkTokens([token], (part) => {
+        if (part.type === "html" && part.raw.includes("<!-- docs:"))
+          throw new Error(
+            `${locale}: misplaced documentation marker: ${part.raw.trim()}`,
+          );
+      });
       current?.push(token.raw);
       continue;
     }
@@ -89,7 +114,7 @@ function parseSections(markdown, locale) {
   }
 
   const usage = section("usage").body.replace(/\n## API\s*$/, "");
-  return pages.map(([id, ja, en, name, mode]) => {
+  return pages.map(([id, ja, en, name, demo]) => {
     const { heading, body } = section(id);
     const signature = heading.match(/^### (`(\w+)\([^`]+`)/);
     if (signature?.[2] !== name)
@@ -99,19 +124,19 @@ function parseSections(markdown, locale) {
     const content = [signature?.[1], body, id === "postal" && usage]
       .filter(Boolean)
       .join("\n\n");
-    return { id, title: locale === "en" ? en : ja, name, mode, content };
+    return { id, title: locale === "en" ? en : ja, name, demo, content };
   });
 }
 
-function demoLink({ name, mode }, en) {
-  if (!mode) return "";
+function demoLink({ name, demo }, en) {
+  if (!demo) return "";
   let label = en ? "Try in Playground" : "Playgroundで試す";
-  if (name === "getPostalCode") {
+  if (demo.name && demo.name !== name) {
     label = en
-      ? "Try the detailed lookup (resolvePostalCode) in Playground"
-      : "Playgroundで詳細版（resolvePostalCode）を試す";
+      ? `Try the detailed lookup (${demo.name}) in Playground`
+      : `Playgroundで詳細版（${demo.name}）を試す`;
   }
-  return `<a class="demo" href="${en ? "../../" : "../"}#${mode}">${label} →</a>`;
+  return `<a class="demo" href="${en ? "../../" : "../"}#${demo.hash}">${label} →</a>`;
 }
 
 export function renderReference(markdown, locale) {

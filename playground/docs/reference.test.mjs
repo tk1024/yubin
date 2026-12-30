@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { planSearch } from "../search";
 import { renderReference } from "./reference.mjs";
+
+// パッケージのビルド前にも検索プランを検証する。
+vi.mock("yubin", () => import("../../src/index"));
+vi.mock("yubin/lite", () => import("../../src/lite"));
 
 function source(suffix) {
   return ["README", "docs/api"]
@@ -38,10 +43,16 @@ describe.each([
       expect(body).not.toContain('class="demo"');
       return;
     }
-    expect(body).toContain(`class="demo" href="${root}#${mode}"`);
-    if (id === "reverse") {
-      expect(body).toMatch(/<a class="demo"[^>]*>[^<]*resolvePostalCode/);
-    }
+    const [, href, label] = body.match(
+      /<a class="demo" href="([^"]+)">([^<]+)<\/a>/,
+    );
+    expect(href).toBe(`${root}#${mode}`);
+    const hash = href.split("#")[1];
+    const lite = hash === "lite";
+    const search = planSearch(lite ? "postal" : hash, "", lite, 0);
+    expect(search.name).toBe(id === "reverse" ? "resolvePostalCode" : name);
+    expect(search.path === "yubin/lite").toBe(id === "lite");
+    if (search.name !== name) expect(label).toContain(search.name);
   });
 
   it("コード例に含まれるマーカーは無視する", () => {
@@ -50,6 +61,28 @@ describe.each([
   });
 
   it.each([
+    "- example\n  <!-- docs:postal -->",
+    "> <!-- docs:extra -->",
+    "<!-- docs:postal --> extra",
+    "text <!-- docs:postal -->",
+  ])("本文中の不正なマーカーを拒否する（%s）", (example) => {
+    expect(() =>
+      renderReference(`${markdown}\n\n${example}`, language),
+    ).toThrow(`${language}: misplaced documentation marker`);
+  });
+
+  it.each([
+    [/## (特徴|Features)\n/, "", "missing documentation heading: features"],
+    [
+      /## (特徴|Features)\n[\s\S]*?(?=<!-- docs:start -->)/,
+      "## Title\n",
+      "empty documentation section: features",
+    ],
+    [
+      /## (特徴|Features)\n/,
+      "### `getPostalCode(address: string): string`\n",
+      "unexpected function signature for features",
+    ],
     ["<!-- docs:features -->", "", "missing documentation marker: features"],
     ["<!-- docs:end -->", "", "missing documentation marker: end"],
     [
