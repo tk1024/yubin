@@ -4,7 +4,8 @@ export const KOAZABANCHI = 2;
 export const CHOME = 4;
 export const MULTI_TOWN = 8;
 
-// 読みの記号表には1〜254を割り当てる。原文はUTF-16符号単位を2バイトで保存する。
+// 読みは記号表の番号（1〜254）を1バイトで表し、KANA_ENDで終える。
+// 表にない文字は、KANA_ESCAPEに続けてUTF-16符号単位を下位バイトから2バイトで保存する。
 export const KANA_END = 0;
 export const KANA_ESCAPE = 255;
 
