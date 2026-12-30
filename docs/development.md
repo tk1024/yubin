@@ -126,4 +126,6 @@ pnpm playground
 
 サイトだけを変更する場合、2回目からは `pnpm playground` で起動できます。ライブラリの変更は `pnpm build` で反映します。
 
-`pnpm build:playground` は GitHub Pages 用の静的サイトを `playground/dist/` に生成します。配信元を GitHub Actions に設定すると、`main` へのプッシュ時に `.github/workflows/pages.yml` がサイトをビルドして配信します。
+`pnpm build:playground` は GitHub Pages 用の静的サイトを `playground/dist/` に生成します。CI（`.github/workflows/ci.yml`）では、`test` ジョブで辞書を一度だけ生成し、同じ辞書で型チェック、テスト、ライブラリとサイトのビルドを実行します。
+
+Pages の配信元に GitHub Actions を設定すると、`main` へのプッシュ時に `lint` と `test` の両方が成功した場合だけ、その実行でビルドしたサイトを配信します。手動で再配信するには GitHub Actions の「CI」から「Run workflow」で `main` を選びます。PR では配信しません。

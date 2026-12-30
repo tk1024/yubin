@@ -4,6 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# main はビルドから配信まで直列化し、古いビルドが後から配信されるのを防ぐ。
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.ref || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   lint:
@@ -25,7 +34,7 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-  typecheck:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -50,28 +59,6 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Download and validate postal data
-        run: pnpm download:data
-
-      - name: Build data
-        run: pnpm build:data
-
       - name: Test
         run: pnpm test
 
@@ -80,3 +67,22 @@ jobs:
 
       - name: Build Playground
         run: pnpm build:playground
+
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: playground/dist
+
+  deploy:
+    needs: [lint, test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
