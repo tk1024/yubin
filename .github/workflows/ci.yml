@@ -71,6 +71,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Check npm package
+        run: pnpm check:package
+
       # check-dist.mjs resolves #dict/chunks through the package imports in dist/.
       - name: Check unused code and dependencies
         run: pnpm exec knip

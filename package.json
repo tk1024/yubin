@@ -13,29 +13,70 @@
   },
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./lite": {
-      "types": "./dist/lite.d.ts",
-      "import": "./dist/lite.mjs",
-      "require": "./dist/lite.cjs"
+      "import": {
+        "types": "./dist/lite.d.mts",
+        "default": "./dist/lite.mjs"
+      },
+      "require": {
+        "types": "./dist/lite.d.cts",
+        "default": "./dist/lite.cjs"
+      }
     },
     "./normalize": {
-      "types": "./dist/normalize.d.ts",
-      "import": "./dist/normalize.mjs",
-      "require": "./dist/normalize.cjs"
+      "import": {
+        "types": "./dist/normalize.d.mts",
+        "default": "./dist/normalize.mjs"
+      },
+      "require": {
+        "types": "./dist/normalize.d.cts",
+        "default": "./dist/normalize.cjs"
+      }
     },
     "./suggest": {
-      "types": "./dist/suggest.d.ts",
-      "import": "./dist/suggest.mjs",
-      "require": "./dist/suggest.cjs"
+      "import": {
+        "types": "./dist/suggest.d.mts",
+        "default": "./dist/suggest.mjs"
+      },
+      "require": {
+        "types": "./dist/suggest.d.cts",
+        "default": "./dist/suggest.cjs"
+      }
     },
     "./reverse": {
-      "types": "./dist/reverse.d.ts",
-      "import": "./dist/reverse.mjs",
-      "require": "./dist/reverse.cjs"
+      "import": {
+        "types": "./dist/reverse.d.mts",
+        "default": "./dist/reverse.mjs"
+      },
+      "require": {
+        "types": "./dist/reverse.d.cts",
+        "default": "./dist/reverse.cjs"
+      }
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "lite": [
+        "dist/lite.d.ts"
+      ],
+      "normalize": [
+        "dist/normalize.d.ts"
+      ],
+      "reverse": [
+        "dist/reverse.d.ts"
+      ],
+      "suggest": [
+        "dist/suggest.d.ts"
+      ]
     }
   },
   "files": [
@@ -70,6 +111,7 @@
     "playground": "vite playground --base /yubin/",
     "build:playground": "tsc -p playground && vite build playground --base /yubin/",
     "build": "unbuild && node scripts/check-dist.mjs",
+    "check:package": "node scripts/check-package.mjs",
     "prepublishOnly": "pnpm build:data && pnpm build",
     "test": "vitest run",
     "test:playground": "pnpm build && pnpm build:playground && node --test --test-timeout=15000 scripts/test-playground.mjs",
@@ -78,8 +120,10 @@
     "lint:fix": "biome check --write ."
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "0.18.6",
     "@biomejs/biome": "^2.4.6",
     "@gfx/zopfli": "1.0.15",
+    "@publint/pack": "0.1.7",
     "@types/node": "^25.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -87,6 +131,7 @@
     "knip": "6.57.0",
     "marked": "^17.0.6",
     "playwright": "1.66.1",
+    "publint": "0.3.25",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsx": "^4.21.0",
