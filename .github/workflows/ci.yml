@@ -33,7 +33,18 @@ jobs:
           git show "$BASE_SHA:pnpm-lock.yaml" > "$RUNNER_TEMP/base.yaml"
           ruby .github/scripts/dependency-diff.rb "$RUNNER_TEMP/base.yaml" pnpm-lock.yaml "$RUNNER_TEMP/added.json"
 
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Test publication time checks
+        run: node --test .github/scripts/test-release-age.mjs
+
+      - name: Check 72-hour cooldown before installing dependencies
+        run: node .github/scripts/check-release-age.mjs "$RUNNER_TEMP/added.json"
+
   lint:
+    needs: dependencies
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -61,6 +72,7 @@ jobs:
         run: pnpm lint
 
   test:
+    needs: dependencies
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
