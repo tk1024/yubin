@@ -14,7 +14,7 @@ function fixture(file: string, ...lines: string[]) {
   return dir;
 }
 
-it("標準番号の各列を真偽値、事業所種別を数値として読む", () => {
+it("標準番号の各列を真偽値として読む", () => {
   const standard = fixture(
     "utf_ken_all.csv",
     town,
@@ -34,6 +34,9 @@ it("標準番号の各列を真偽値、事業所種別を数値として読む"
       multiTown: false,
     },
   ]);
+});
+
+it("事業所種別を数値として読む", () => {
   const company = fixture(
     "JIGYOSYO.CSV",
     office,
