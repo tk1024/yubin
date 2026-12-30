@@ -32,13 +32,13 @@ async function* abrRows<K extends string>(
           throw new Error(`${file}: invalid header`);
         continue;
       }
+      const location = `${file}:${lineNo}`;
       if (fields.length !== width)
-        throw new Error(`${file}:${lineNo}: invalid column count`);
+        throw new Error(`${location}: invalid column count`);
       const row = {} as Record<K, string>;
       columns.forEach((name, i) => {
         row[name] = fields[indexes[i]];
       });
-      const location = `${file}:${lineNo}`;
       if (!valid(row)) throw new Error(`${location}: invalid code`);
       yield { row, location };
     }
