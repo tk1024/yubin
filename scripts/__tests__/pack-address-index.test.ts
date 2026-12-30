@@ -96,21 +96,21 @@ it("階層の区切りが違っても同じ表示住所は一度だけ数え、�
   });
 });
 
-it("完全一致を先に返し、32件の境界をまたぐ前方一致は住所の登録順に戻す", async () => {
+it("完全一致を先に返し、32件・1024件の境界をまたぐ前方一致は住所の登録順に戻す", async () => {
   // 先頭の都道府県と市で2 ID。町域はキーの辞書順と逆に登録する。
-  const towns = Array.from({ length: 96 }, (_, i) => `桜${199 - i}`);
+  const towns = Array.from({ length: 1056 }, (_, i) => `桜${2999 - i}`);
   const data = await buildCorpus(
     [...towns, "桜"].map((town) => ({ ...base, town })),
   );
   const { suggest } = createAddressSearch(packAddressIndex(data));
   const expected = ["桜", ...towns];
-  for (const offset of [0, 29, 61, 93, 97, 0]) {
+  for (const offset of [0, 29, 61, 1021, 1053, 1057, 0]) {
     const { items, hasMore } = suggest("桜", { offset, limit: 4 });
     expect(items.map(({ town }) => town)).toEqual(
       expected.slice(offset, offset + 4),
     );
     expect(hasMore).toBe(offset + 4 < expected.length);
     // 別の検索で前のビット集合を使い回しても、候補は混ざらない。
-    expect(suggest("桜153").items.map(({ town }) => town)).toEqual(["桜153"]);
+    expect(suggest("桜2153").items.map(({ town }) => town)).toEqual(["桜2153"]);
   }
 });
