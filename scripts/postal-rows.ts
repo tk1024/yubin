@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { JigyosyoAddress, KenAllAddress } from "../src/types";
 
 /** CSVの1行をカンマで分割（ダブルクォート内のカンマを考慮） */
-export function parseCsvLine(line: string): string[] {
+export function parseCsvLine(line: string, location: string): string[] {
   const result: string[] = [];
   let current = "";
   let inQuotes = false;
@@ -24,7 +24,7 @@ export function parseCsvLine(line: string): string[] {
       current += ch;
     }
   }
-  if (inQuotes) throw new Error("Unclosed CSV field");
+  if (inQuotes) throw new Error(`${location}: Unclosed CSV field`);
   result.push(current);
   return result;
 }
@@ -34,14 +34,15 @@ export function* readKenAll(dir: string): Generator<KenAllAddress> {
     .trimEnd()
     .split(/\r?\n/);
   for (const [i, line] of lines.entries()) {
-    const cols = parseCsvLine(line);
+    const location = `utf_ken_all.csv:${i + 1}`;
+    const cols = parseCsvLine(line, location);
     const postalCode = cols[2];
     if (
       cols.length !== 15 ||
       !/^\d{7}$/.test(postalCode) ||
       !/^\d{5}$/.test(cols[0])
     )
-      throw new Error(`utf_ken_all.csv:${i + 1}: invalid postal record`);
+      throw new Error(`${location}: invalid postal record`);
     yield {
       source: "ken_all",
       postalCode,
@@ -66,14 +67,15 @@ export function* readJigyosyo(dir: string): Generator<JigyosyoAddress> {
     .trimEnd()
     .split(/\r?\n/);
   for (const [i, line] of lines.entries()) {
-    const cols = parseCsvLine(line);
+    const location = `JIGYOSYO.CSV:${i + 1}`;
+    const cols = parseCsvLine(line, location);
     const postalCode = cols[7];
     if (
       cols.length !== 13 ||
       !/^\d{7}$/.test(postalCode) ||
       !/^\d{5}$/.test(cols[0])
     )
-      throw new Error(`JIGYOSYO.CSV:${i + 1}: invalid postal record`);
+      throw new Error(`${location}: invalid postal record`);
     yield {
       source: "jigyosyo",
       postalCode,
