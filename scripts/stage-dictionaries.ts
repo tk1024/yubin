@@ -25,7 +25,13 @@ export async function stageDictionaries(
   const metadata = join(stage, "postal-data.json");
 
   // 同時実行や強制終了後に、別の生成物や復旧用の退避先を上書きしない。
-  mkdirSync(stage);
+  const recovery = `Check for another build before touching ${stage}. See docs/development.en.md or docs/development.md for recovery steps.`;
+  try {
+    mkdirSync(stage);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    throw new Error(`Dictionary staging directory already exists. ${recovery}`);
+  }
   let keepBackup = false;
   try {
     mkdirSync(next);
@@ -61,9 +67,15 @@ export async function stageDictionaries(
       move(metadata, manifest);
       move(next, output);
     } catch (error) {
-      keepBackup = true;
-      for (const [from, to] of undo.reverse()) renameSync(from, to);
-      keepBackup = false;
+      try {
+        for (const [from, to] of undo.reverse()) renameSync(from, to);
+      } catch (rollbackError) {
+        keepBackup = true;
+        throw Object.assign(
+          new Error(`Dictionary update and rollback failed. ${recovery}`),
+          { errors: [error, rollbackError] },
+        );
+      }
       throw error;
     }
   } finally {

@@ -31,7 +31,7 @@ export async function writeAddressIndex(
   const regional = new RegionalNames();
   const rows =
     source === "snapshot"
-      ? readTownSnapshot()
+      ? readTownSnapshot(join(raw, "..", "snapshots"))
       : source === "town-only"
         ? readTowns(raw)
         : jsonTowns(join(raw, "addresses.jsonl"));
