@@ -2,6 +2,27 @@
 
 [README](../README.md) · [English](./development.en.md)
 
+## CI と同じ環境で検証する
+
+Node.js は `.nvmrc`、pnpm は `package.json` の `packageManager` で指定した版を使います。以下は nvm と Corepack を使う例です。[actionlint](https://github.com/rhysd/actionlint/releases) は、`.github/workflows/ci.yml` の `ACTIONLINT_VERSION` で指定した版を事前にインストールしてください。
+
+```sh
+nvm install
+corepack enable pnpm
+pnpm install --frozen-lockfile
+actionlint
+pnpm lint
+pnpm download:data
+pnpm build:data
+pnpm typecheck
+pnpm test
+pnpm exec playwright install --only-shell chromium
+pnpm test:playground
+pnpm exec knip
+```
+
+Knip は配布用の辞書への参照も調べるため、ビルドを含む `pnpm test:playground` の後に実行します。公開 API は `build.config.ts` から検出し、Playground の入口と単独で実行するベンチマークは `knip.json` に記載しています。
+
 ## バンドルサイズの測定
 
 `pnpm build` の後に `pnpm size:browser` を実行します。全公開 API を含むブラウザ向けコードを esbuild で最小化し、gzip レベル6で圧縮したサイズも測定します（1 KB = 1,000 B）。
