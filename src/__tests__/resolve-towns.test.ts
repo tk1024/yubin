@@ -57,3 +57,44 @@ it("条件の判定より町域の未対応、さらに未解釈の文字列を�
     reason: "unmatched",
   });
 });
+
+it("町域なしと、番地未入力で複数番号が残る場合を区別する", () => {
+  expect(resolveTowns({ ...query, towns: [] })).toEqual({
+    status: "notFound",
+    postalCode: null,
+    codes: [],
+    candidates: [],
+  });
+  expect(resolveTowns(query)).toMatchObject({
+    status: "ambiguous",
+    reason: "condition",
+  });
+  expect(
+    resolveTowns({ ...query, towns: [town, { address: "別町", rules }] }),
+  ).toMatchObject({
+    status: "ambiguous",
+    reason: "address",
+  });
+});
+
+it("北海道の条・線は数字だけでは番号を確定しない", () => {
+  expect(
+    resolveTowns({
+      towns: [
+        {
+          address: "北海道の町",
+          rules: [
+            ["1000001", "１条"],
+            ["1000002", "２線"],
+          ],
+        },
+      ],
+      hasNonTown: false,
+      number: "1",
+    }),
+  ).toMatchObject({
+    status: "ambiguous",
+    reason: "condition",
+    codes: ["1000001", "1000002"],
+  });
+});
