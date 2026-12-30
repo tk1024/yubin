@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { getAddress } from "../get-address";
+import { getAddress as getLiteAddress } from "../lite";
+
+describe.each([
+  ["yubin", getAddress],
+  ["yubin/lite", getLiteAddress],
+] as const)("%s の検索結果", (_, lookup) => {
+  it.each([
+    ["1500001", "〒150-0001"],
+    ["0608611", "０６０-８６１１"],
+  ])("%s の戻り値を変更しても次の検索には影響しない", (code, formatted) => {
+    const result = lookup(code);
+    if (!result) throw new Error("住所が見つかりません");
+    const expected = { ...result };
+    result.town = "変更後";
+    expect(lookup(formatted)).toEqual(expected);
+  });
+});
 
 describe("getAddress", () => {
   describe("標準郵便番号（ken_all）", () => {
