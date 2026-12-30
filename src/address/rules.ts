@@ -14,6 +14,13 @@ export function ruleId(id: number, supplement: boolean) {
   return id * 2 + Number(supplement);
 }
 
+// 展開後も残るrulesAtが展開済みバッファを保持しないよう、readを捕捉せず引数で受ける。
+function column(read: () => number) {
+  const values = new Uint32Array(read());
+  for (let i = 0; i < values.length; i++) values[i] = read();
+  return values;
+}
+
 function unpackRules(packed: Uint8Array) {
   const bytes = inflateSync(packed);
   const start = new DataView(
@@ -22,24 +29,19 @@ function unpackRules(packed: Uint8Array) {
     bytes.length,
   ).getUint32(0, true);
   const read = readVarints(bytes.subarray(4, start));
-  function column() {
-    const values = new Uint32Array(read());
-    for (let i = 0; i < values.length; i++) values[i] = read();
-    return values;
-  }
-  const sources = column(),
-    deltas = column(),
-    counts = column();
-  const codes = column(),
-    attributes = column();
+  const sources = column(read),
+    deltas = column(read),
+    counts = column(read);
+  const codes = column(read),
+    attributes = column(read);
   const [conditions, exceptions]: [string[], string[]] = JSON.parse(
     decoder.decode(bytes.subarray(start)),
   );
 
-  // 列の差分をその場で戻し、各住所の条件が始まる行を記録する。
+  // i番目の住所の条件は、starts[i]行目からstarts[i + 1]行目の手前まで。
   const rows = new Map<number | string, number>();
+  const starts = new Uint32Array(counts.length + 1);
   const ids = [0, 0, 0];
-  let row = 0;
   for (let i = 0; i < sources.length; i++) {
     const source = sources[i];
     ids[source] += signed(deltas[i]);
@@ -52,10 +54,9 @@ function unpackRules(packed: Uint8Array) {
       throw new Error("Invalid address reference");
     const key = source === 2 ? exceptions[id] : ruleId(id, source === 1);
     rows.set(key, i);
-    const count = counts[i];
-    counts[i] = row;
-    row += count;
+    starts[i + 1] = starts[i] + counts[i];
   }
+  // 郵便番号の差分をその場で戻す。
   let code = 0;
   for (let i = 0; i < codes.length; i++) {
     code += signed(codes[i]);
@@ -64,8 +65,7 @@ function unpackRules(packed: Uint8Array) {
 
   function rulesAt(i: number) {
     const rules: PostalRule[] = [];
-    const end = counts[i + 1] ?? codes.length;
-    for (let j = counts[i]; j < end; j++) {
+    for (let j = starts[i]; j < starts[i + 1]; j++) {
       const postalCode = String(codes[j]).padStart(7, "0");
       const attr = attributes[j];
       const condition = conditions[attr >>> 1];
