@@ -102,6 +102,8 @@ Use the existing `release.yml` for npm Trusted Publishing. You can also start `R
 
 If the version in `package.json` on main is higher than the published version, the next scheduled run publishes it. For data-only releases, keep npm’s `latest` tag on the newest stable version. The workflow summary includes the published version and data hashes alongside the run status.
 
+When publishing, the workflow records the current commit as `gitHead` after any data update commit. It packs the existing build once and publishes the same archive verified by `pnpm check:package`. Publishing from a local directory still runs `prepublishOnly`.
+
 ### Recovering an interrupted dictionary build
 
 `pnpm build:data` and `pnpm build:address-index` stage the dictionaries and manifest in `raw/.dictionary-build/`. If an interruption or a failed rollback leaves this directory behind, the next build stops to protect the backups.
