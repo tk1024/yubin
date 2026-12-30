@@ -20,5 +20,6 @@ const lookup = createPostalTable(
  */
 export function getAddress(postalCode: string): Address | null {
   const normalized = normalizePostalCode(postalCode);
-  return normalized === null ? null : lookup(normalized);
+  const result = normalized === null ? null : lookup(normalized);
+  return result && { ...result };
 }
