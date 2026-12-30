@@ -48,7 +48,7 @@ export function stageFiles<T>(
 ) {
   mkdirSync(dir, { recursive: true });
   const stage = join(dir, `.${group}-update`);
-  const recovery = `Check for another update before touching ${stage}. Preserve the staging directory and inspect any .previous backups before retrying.`;
+  const recovery = `Check for another update before touching ${stage}. Preserve the staging directory and inspect any .previous backups before retrying. See docs/development.md or docs/development.en.md.`;
   return withStaging(stage, recovery, async (move) => {
     const result = await prepare(stage);
     for (const file of files) {

@@ -9,6 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { stageFiles } from "../stage-files";
 import { writeTownSnapshot } from "../town-snapshot";
 
 vi.mock("node:fs", async (importOriginal) => {
@@ -91,4 +92,16 @@ it("巻き戻しが失敗した後は退避を維持し、次の更新を開始�
   expect(readFileSync(join(stage, `${manifest}.previous`), "utf8")).toBe(
     '{"version":1}',
   );
+});
+
+it("準備中のエラー後に同じ場所で更新をやり直せる", async () => {
+  const { dir, stage, update, verify } = fixture();
+  await expect(
+    stageFiles(dir, "towns", [snapshot, manifest], async () => {
+      throw new Error("invalid input");
+    }),
+  ).rejects.toThrow("invalid input");
+  expect(existsSync(stage)).toBe(false);
+  await update(1);
+  verify(1);
 });

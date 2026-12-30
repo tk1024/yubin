@@ -134,3 +134,5 @@ With GitHub Actions configured as the Pages source, a push to `main` deploys the
 
 Japan Post downloads use `raw/.postal-update/`, Address Base Registry downloads use `raw/.abr-update/`, and town snapshots use `snapshots/.towns-update/`.
 Confirm that no update is running, then rename the staging directory to preserve it. Files ending in `.previous` are backups. Some original files may still be in the parent directory. Restore the entire previous set or regenerate the full set from the same inputs before building the dictionaries. Avoid mixing versions.
+
+If any backup is missing, download or regenerate the entire set instead of restoring individual files.
