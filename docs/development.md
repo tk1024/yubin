@@ -2,6 +2,29 @@
 
 [README](../README.md) · [English](./development.en.md)
 
+## CI と同じ環境で検証する
+
+Node.js は `.nvmrc`、pnpm は `package.json` の `packageManager` で指定した版を使います。以下は nvm と Corepack を使う例です。[actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12) を事前にインストールしてください。
+
+```sh
+nvm install
+corepack enable pnpm
+pnpm install --frozen-lockfile
+actionlint
+pnpm lint
+pnpm download:data
+pnpm build:data
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec knip
+pnpm build:playground
+pnpm exec playwright install --only-shell chromium
+node --test --test-timeout=15000 scripts/test-playground.mjs
+```
+
+Knip は配布用の辞書への参照も調べるため、ビルド後に実行します。公開 API は `build.config.ts` から検出し、Playground の入口と単独で実行するベンチマークは `knip.json` に記載しています。
+
 ## バンドルサイズの測定
 
 `pnpm build` の後に `pnpm size:browser` を実行します。全公開 API を含むブラウザ向けコードを esbuild で最小化し、gzip レベル6で圧縮したサイズも測定します（1 KB = 1,000 B）。
@@ -21,6 +44,18 @@
 | `reverse.bin` | 都道府県別の郵便番号・条件と補助住所索引 | 逆引き |
 
 順引きでは、事業所の番号に一致したときだけ該当する事業所名のグループを展開します。逆引きでは、全国・補助の住所をIDで参照します。各ファイルは同じビルドで生成した組み合わせで使用してください。
+
+### npm 配布物の検査
+
+`pnpm download:data` で取得した日本郵便の CSV と、デジタル庁の町字マスターから作ったスナップショットを `pnpm build:data` で上記の辞書に変換します。[出典と利用条件](../DATA-LICENSES.md) のほか、CSV の SHA-256 は [postal-data.json](../postal-data.json)、スナップショットの取得記録は [snapshots/towns.json](../snapshots/towns.json) で確認できます。
+
+`pnpm build` の後に `pnpm check:package` を実行します。CI でも同じ検査を実行します。
+
+- `npm pack` の成果物に含まれるコード・型・辞書を手元のビルドと照合し、取得記録と利用条件の同梱を確認します。同じビルドの既存ファイルは `pnpm check:package ./yubin-x.y.z.tgz` で検査できます。
+- publint と Are the Types Wrong? で全5エントリの公開設定と型解決を検査します。
+- 圧縮辞書を再び巨大な文字列として埋め込む変更を検出するため、JavaScript は1ファイルあたり64 KiBを上限にしています。これは配布形式を保つための基準です。
+
+公開後は [Socket の yubin ページ](https://socket.dev/npm/package/yubin) で新しい版を選び、難読化の警告と対象ファイルを確認します。0.2.5 では圧縮した住所データを Base64 で JS に埋め込んでいました。警告が続く場合は、該当箇所を公開元のソースと照合します。誤検知と判断できた場合に限り、対象の版・ファイル・生成手順を添えて [Socket の窓口](https://docs.socket.dev/docs/socket-firewall-free) に調査を依頼します。
 
 ### 全国町字マスターの更新
 
