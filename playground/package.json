@@ -4,7 +4,7 @@
   "scripts": {
     "dev": "vite --base /yubin/",
     "build": "tsc -p . && vite build --base /yubin/",
-    "test:browser": "node --test --test-timeout=15000 test-playground.mjs"
+    "test:browser": "node --test --test-timeout=15000 test-playground.mjs test-async.mjs"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",

@@ -1,5 +1,5 @@
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { transformSync } from "esbuild";
 import type { SourceFile } from "typescript/ast";
 import { API, formatDiagnostics, type Program } from "typescript/sync";
@@ -54,6 +54,12 @@ for (const [path, output] of result.outputFiles) {
     output.text,
   );
   for (const ext of ["mjs", "cjs"]) {
+    // Worker の URL はバンドラーが import.meta.url を基準に解決する。
+    if (
+      ext === "cjs" &&
+      relative("src", source.fileName).startsWith(`async${sep}`)
+    )
+      continue;
     const { code } = transformSync(resolveImports(source, ext, program), {
       sourcefile: source.fileName,
       loader: "ts",

@@ -134,7 +134,7 @@ You can import the types `SuggestOptions`, `SuggestResult`, `SuggestItem` and `S
 | `level` | The most specific matching level, given by one of the five field names below |
 | `prefecture`, `county`, `city`, `ward`, `town` | Prefecture, district, municipality, ward of a designated city and town. Unused fields contain an empty string. Tokyo’s 23 special wards appear in `city`. |
 
-The first nonblank query decompresses the dictionary synchronously. Later queries reuse it. If the first query blocks the browser UI, consider running suggestions in a Web Worker.
+The first nonblank query decompresses the dictionary synchronously. Later queries reuse it. To keep the browser responsive during decompression, use `yubin/async/suggest`.
 
 <!-- docs:reverse -->
 ### `getPostalCode(input: string, options?: ReverseOptions): string | null`
@@ -223,6 +223,53 @@ Reverse lookup uses the surrounding address components to distinguish similar pl
 In Kyoto, the lookup combines the ward and town with the street name. In Hokkaido, it treats `北一条西` and `北1条西` as the same town when the national address register and Japan Post data support the match. It uses registered parent and subdivision relationships to handle omitted `大字` and `字` markers while preserving place names such as `十文字`.
 
 The lookup also recognizes forms such as `浅野本町ロ` in Kanazawa’s town register and city name variants such as `宝塚市` and `塩釜市`. It applies these rules locally and preserves other kanji numerals and variant characters.
+
+<!-- docs:async -->
+## Async browser search
+
+The async modules decompress dictionaries and run searches in a Web Worker to keep the page responsive during the first lookup. Each search function returns a `Promise` that resolves to the same result as its synchronous counterpart.
+
+| Module | Function | Result after `await` |
+|---|---|---|
+| `yubin/async` | `getAddress` | `Address \| null` |
+| `yubin/async/lite` | `getAddress` | `LiteAddress \| null` |
+| `yubin/async/suggest` | `suggest` | `SuggestResult` |
+| `yubin/async/reverse` | `getPostalCode` | `string \| null` |
+| `yubin/async/reverse` | `resolvePostalCode` | `PostalCodeResult` |
+
+Each module starts its own worker on the first search or call to `preload()` and reuses it for later searches. This example starts decompressing the dictionary when the address field receives focus and cancels the previous search when the input changes.
+
+```ts
+import { preload, suggest } from "yubin/async/suggest";
+
+const input = document.querySelector<HTMLInputElement>("#address")!;
+input.addEventListener("focus", () => preload().catch(console.error), {
+  once: true,
+});
+
+let previous: AbortController | undefined;
+input.addEventListener("input", async () => {
+  previous?.abort();
+  previous = new AbortController();
+  const { signal } = previous;
+  try {
+    const { items } = await suggest(input.value, { limit: 5, signal });
+    console.log(items);
+  } catch (error) {
+    if (!signal.aborted) console.error(error);
+  }
+});
+```
+
+- Every search function accepts `{ signal }` as its second argument. Calling `abort()` cancels a queued search or discards its result if the worker has already started processing it. In either case, the promise rejects with `signal.reason`.
+- `preload(): Promise<void>` resolves when the dictionary is ready. Some preparation still happens on the first search for a region or initial character.
+- `terminate(): void` stops that module’s worker and rejects pending calls with `AbortError`. The next call starts a new worker.
+
+These ES modules require a browser and a bundler that supports `new Worker(new URL(..., import.meta.url), { type: "module" })`. Searches and `preload()` reject if the worker cannot start. Use the synchronous API in Node.js.
+
+Vite handles workers in development and production without additional configuration. With esbuild alone, include the worker as a separate entry point. For suggestions, bundle `node_modules/yubin/dist/async/yubin-suggest.worker.mjs` alongside the client ES module and preserve the worker filename.
+
+The first call loads the worker and its dictionaries. Subsequent searches work offline while that worker is running. Each module uses a dedicated worker, so different modules decompress shared dictionaries separately.
 
 <!-- docs:types -->
 ## Address types

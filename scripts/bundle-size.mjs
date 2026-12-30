@@ -4,10 +4,47 @@ import { buildSync } from "esbuild";
 import pkg from "../package.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const modules = Object.keys(pkg.exports).map((key) => pkg.name + key.slice(1));
+const modules = Object.keys(pkg.exports)
+  .filter((key) => !key.startsWith("./async"))
+  .map((key) => pkg.name + key.slice(1));
+
+// esbuild は new URL() をたどらないので、Worker と呼び出し側を別々に出力する。
+// それぞれが別リクエストで届くため、gzip のサイズも個別に計測して合算する。
+function workerSizes() {
+  return Object.entries(pkg.exports)
+    .filter(([key]) => key.startsWith("./async"))
+    .map(([key, entry]) => {
+      const suffix = key.slice("./async".length).replace("/", "-");
+      const worker = `yubin${suffix}.worker.mjs`;
+      const { outputFiles } = buildSync({
+        absWorkingDir: root,
+        entryPoints: [entry.import.default, `dist/async/${worker}`],
+        outdir: "dist",
+        outExtension: { ".js": ".mjs" },
+        format: "esm",
+        bundle: true,
+        platform: "browser",
+        minify: true,
+        target: "es2020",
+        write: false,
+      });
+      if (!outputFiles[0].text.includes(worker))
+        throw new Error(`Missing Worker URL for ${key}`);
+      const sizes = outputFiles.map(
+        ({ contents }) => gzipSync(contents, { level: 6 }).length,
+      );
+      return {
+        name: pkg.name + key.slice(1),
+        bytes: outputFiles[0].contents.length + outputFiles[1].contents.length,
+        gzip: sizes[0] + sizes[1],
+        clientGzip: sizes[0],
+        workerGzip: sizes[1],
+      };
+    });
+}
 
 export function bundleSizes() {
-  return [...modules, "all"].map((name) => {
+  const sync = [...modules, "all"].map((name) => {
     const entries = name === "all" ? modules : [name];
     // 各モジュールの公開 API をすべて残し、共有辞書は一度だけ含める。
     const contents = entries
@@ -32,6 +69,7 @@ export function bundleSizes() {
       gzip: gzipSync(data, { level: 6 }).length,
     };
   });
+  return [...sync, ...workerSizes()];
 }
 
 if (

@@ -63,7 +63,7 @@ async function checkResult(page, code, value) {
 function checkPage(page, input, offset = 0) {
   return checkResult(
     page,
-    `suggest("${input}", { limit: 10, offset: ${offset},`,
+    `await suggest("${input}", { limit: 10, offset: ${offset},`,
     suggest(input, { limit: 10, offset }),
   );
 }
@@ -81,7 +81,7 @@ for (const [hash, code, value, expected] of [
   ],
   [
     "#suggest",
-    '"yubin/suggest"',
+    '"yubin/async/suggest"',
     suggest("中央区", { limit: 10 }),
     ["address"],
   ],
@@ -99,6 +99,7 @@ for (const [hash, code, value, expected] of [
       return sources.some((source) => source.includes(prefix));
     });
     assert.deepEqual(loaded, expected);
+    assert.equal(page.workers().length, hash === "#suggest" ? 1 : 0);
   });
 }
 

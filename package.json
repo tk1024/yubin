@@ -61,6 +61,30 @@
         "types": "./dist/reverse.d.cts",
         "default": "./dist/reverse.cjs"
       }
+    },
+    "./async": {
+      "import": {
+        "types": "./dist/async/index.d.mts",
+        "default": "./dist/async/index.mjs"
+      }
+    },
+    "./async/lite": {
+      "import": {
+        "types": "./dist/async/lite.d.mts",
+        "default": "./dist/async/lite.mjs"
+      }
+    },
+    "./async/suggest": {
+      "import": {
+        "types": "./dist/async/suggest.d.mts",
+        "default": "./dist/async/suggest.mjs"
+      }
+    },
+    "./async/reverse": {
+      "import": {
+        "types": "./dist/async/reverse.d.mts",
+        "default": "./dist/async/reverse.mjs"
+      }
     }
   },
   "typesVersions": {
@@ -76,6 +100,18 @@
       ],
       "suggest": [
         "dist/suggest.d.ts"
+      ],
+      "async": [
+        "dist/async/index.d.ts"
+      ],
+      "async/lite": [
+        "dist/async/lite.d.ts"
+      ],
+      "async/suggest": [
+        "dist/async/suggest.d.ts"
+      ],
+      "async/reverse": [
+        "dist/async/reverse.d.ts"
       ]
     }
   },

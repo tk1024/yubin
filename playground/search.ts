@@ -32,7 +32,7 @@ export function planSearch(
         mode,
         input,
         name: "suggest",
-        path: "yubin/suggest",
+        path: "yubin/async/suggest",
         page: { limit: 10, offset },
       } as const;
   }
@@ -46,13 +46,16 @@ export function snippet(search: Search) {
     const { limit, offset } = search.page;
     args += `, {\n  limit: ${limit},\n  offset: ${offset},\n}`;
   }
-  return `import { ${search.name} } from "${search.path}";\n\nconst result = ${search.name}(${args});`;
+  return `import { ${search.name} } from "${search.path}";\n\nconst result = ${search.mode === "suggest" ? "await " : ""}${search.name}(${args});`;
 }
 
-function timed<S extends Search, T>(search: S, lookup: () => T) {
-  return () => {
+function timed<S extends Search, T>(
+  search: S,
+  lookup: (signal?: AbortSignal) => T,
+) {
+  return async (signal?: AbortSignal) => {
     const start = performance.now();
-    const value = lookup();
+    const value = await lookup(signal);
     const ms = performance.now() - start;
     return { ...search, value, ms };
   };
@@ -73,9 +76,14 @@ export async function loadLookup(search: Search) {
       return timed(search, () => resolvePostalCode(search.input));
     }
     case "suggest": {
-      const { suggest } = await import("yubin/suggest");
-      return timed(search, () => suggest(search.input, search.page));
+      const { preload, suggest } = await import("yubin/async/suggest");
+      await preload();
+      return timed(search, (signal) =>
+        suggest(search.input, { ...search.page, signal }),
+      );
     }
   }
 }
-export type SearchResult = ReturnType<Awaited<ReturnType<typeof loadLookup>>>;
+export type SearchResult = Awaited<
+  ReturnType<Awaited<ReturnType<typeof loadLookup>>>
+>;

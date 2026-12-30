@@ -20,6 +20,10 @@ async function check(tarball) {
   assert.deepEqual(manifest.imports, local.imports);
   assert.deepEqual(Object.keys(manifest.exports).sort(), [
     ".",
+    "./async",
+    "./async/lite",
+    "./async/reverse",
+    "./async/suggest",
     "./lite",
     "./normalize",
     "./reverse",
@@ -67,9 +71,16 @@ async function check(tarball) {
   execFileSync("publint", ["--strict", "--level", "warning", tarball], {
     stdio: "inherit",
   });
-  execFileSync("attw", ["--no-definitely-typed", tarball], {
-    stdio: "inherit",
-  });
+  // 既存の同期 API は CommonJS も対象。Worker の入口だけはブラウザ向け ESM。
+  const asyncPaths = Object.keys(local.exports).filter((path) =>
+    path.startsWith("./async"),
+  );
+  const checkTypes = (...args) =>
+    execFileSync("attw", [tarball, "--no-definitely-typed", ...args], {
+      stdio: "inherit",
+    });
+  checkTypes("--exclude-entrypoints", ...asyncPaths);
+  checkTypes("--profile", "esm-only", "--entrypoints", ...asyncPaths);
 }
 
 if (process.argv[2]) {
