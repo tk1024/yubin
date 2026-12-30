@@ -34,39 +34,7 @@
     <div><h1>Playground<span>.</span></h1><p>郵便番号と住所の検索をブラウザで試せます。</p></div>
     <img src="./town.svg" alt="">
   </div>
-  <div class="modes" role="group" aria-label="検索方法">
-    <button data-mode="postal" aria-pressed="true"><svg><use href="#mail"/></svg>郵便番号から住所</button>
-    <button data-mode="reverse" aria-pressed="false"><svg><use href="#pin"/></svg>住所から郵便番号</button>
-    <button data-mode="suggest" aria-pressed="false"><svg><use href="#list"/></svg>住所サジェスト</button>
-  </div>
-  <div class="workspace">
-    <section class="panel lookup" aria-label="検索">
-      <form>
-        <div class="row"><label for="query" id="label">郵便番号</label>
-          <label class="switch" title="読み仮名を省く yubin/lite を使用"><input type="checkbox" id="lite" role="switch">軽量版</label>
-        </div>
-        <div class="entry">
-          <div class="field"><span id="prefix" aria-hidden="true">〒</span><input id="query" value="150-0001" autocomplete="off" spellcheck="false" maxlength="256" aria-labelledby="label"><button type="button" id="erase" aria-label="入力を消去"><svg><use href="#clear"/></svg></button></div>
-          <button type="submit" class="submit"><svg><use href="#search"/></svg>検索</button>
-        </div>
-        <div class="examples" id="samples"></div>
-      </form>
-      <div class="results">
-        <div class="row"><h2>検索結果</h2><span class="timing" title="辞書のダウンロード時間を除いた関数の実行時間"><svg><use href="#time"/></svg><span id="elapsed">—</span></span></div>
-        <div id="output" aria-live="polite">辞書を読み込んでいます…</div>
-      </div>
-    </section>
-    <section class="panel editor" aria-label="サンプルコードと実行結果">
-      <div class="row bar"><h2><svg><use href="#code"/></svg>サンプルコード</h2>
-        <button data-copy="snippet"><svg><use href="#copy"/></svg>コピー</button>
-      </div>
-      <pre><code id="snippet"></code></pre>
-      <div class="row bar"><h2><span class="braces">{ }</span>実行結果 <span class="tag">JSON</span></h2>
-        <button data-copy="json"><svg><use href="#copy"/></svg>コピー</button>
-      </div>
-      <pre id="response" tabindex="0"><code id="json"></code></pre>
-    </section>
-  </div>
+  <div id="playground"></div>
   <p class="private"><svg><use href="#shield"/></svg>検索はブラウザ内で完結し、入力内容は外部へ送信されません。</p>
   <noscript>検索するには JavaScript を有効にしてください。</noscript>
 </main>
@@ -78,6 +46,5 @@
   <p><a href="https://github.com/tk1024/yubin/blob/main/DATA-LICENSES.md">利用条件の詳細</a> · <a href="./licenses.txt">ソフトウェアライセンス</a></p>
   <button class="submit">閉じる</button></form>
 </dialog>
-<div id="notice" role="status"></div>
-<script type="module" src="./main.ts"></script>
+<script type="module" src="./main.tsx"></script>
 </body></html>

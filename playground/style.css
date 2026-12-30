@@ -179,6 +179,17 @@ h1 span {
   border-radius: 3px;
   background: var(--red);
 }
+/* React の初回描画まで、検索画面の下にある説明とフッターの位置を保つ。 */
+@media (scripting: enabled) {
+  #playground:empty {
+    min-height: 680px;
+  }
+  @media (max-width: 780px) {
+    #playground:empty {
+      min-height: 1200px;
+    }
+  }
+}
 .workspace {
   display: grid;
   grid-template-columns: 1fr 1fr;
