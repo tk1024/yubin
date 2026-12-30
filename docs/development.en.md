@@ -124,4 +124,6 @@ pnpm playground
 
 Run `pnpm playground` for subsequent site changes. Run `pnpm build` again after editing the library.
 
-`pnpm build:playground` generates the static site in `playground/dist/`. With GitHub Actions configured as the Pages source, `.github/workflows/pages.yml` publishes the site on pushes to `main`.
+`pnpm build:playground` generates the static site in `playground/dist/`. In CI (`.github/workflows/ci.yml`), the `test` job generates the dictionaries once and uses them for type checking, tests, and the library and site builds.
+
+With GitHub Actions configured as the Pages source, a push to `main` deploys the site built in that run only after both `lint` and `test` pass. To redeploy manually, open **CI** in GitHub Actions, choose **Run workflow**, and select `main`. Pull requests never deploy.
