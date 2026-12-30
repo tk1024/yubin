@@ -1,3 +1,4 @@
+import { inflateSync } from "fflate";
 import { expect, it, vi } from "vitest";
 import type { OfficeRow } from "../../src/address/office-key";
 import { createPostalTable } from "../../src/parse-chunk";
@@ -63,7 +64,7 @@ it("下5桁のゼロ・旧番号の空白・同じ自治体コードの別表記
   for (const row of rows) expect(decoded(row.postalCode)).toEqual(row);
 });
 
-it("標準の4フラグを全組合せで復元する", () => {
+it("標準の4フラグを全16通りで既存のバイト列に保存し復元する", () => {
   const rows = Array.from({ length: 16 }, (_, i) => ({
     ...standard,
     postalCode: String(10000 + i).padStart(7, "0"),
@@ -73,6 +74,12 @@ it("標準の4フラグを全組合せで復元する", () => {
     multiTown: !!(i & 8),
   }));
   const { chunks, kana } = packPostalChunks(rows, lookup);
+  // 事業所のないチャンクでは、文字列領域の直前に1行1バイトのフラグ列がある。
+  const data = Buffer.from(inflateSync(chunks["00"]));
+  const textStart = data.readUInt32LE(0);
+  expect([...data.subarray(textStart - rows.length, textStart)]).toEqual(
+    rows.map((_, i) => i),
+  );
   const get = createPostalTable(
     (k) => chunks[k],
     lookup,

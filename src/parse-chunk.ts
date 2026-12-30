@@ -1,29 +1,19 @@
 import { inflateSync } from "fflate";
 import type { OfficeRow } from "./address/office-key";
 import { decodeSuffixes } from "./address/suffixes";
+import * as format from "./postal-format";
 import type { Address, LiteAddress } from "./types";
 import { readVarints } from "./varint";
 
-export type City = [jis: string, prefecture: string, city: string];
 type Reader = (key: string) => Uint8Array | undefined;
 type OfficeLookup = (size: number, code: string) => OfficeRow;
-export type OldCode = 0 | 1 | string;
-export type PostalText = [
-  cities: (string | City)[],
-  oldCodes: OldCode[],
-  towns: (string | number)[],
-  officeCities: (string | City)[],
-  officeOldCodes: OldCode[],
-  postOffices: string[],
-];
 
 const decoder = new TextDecoder("utf-16le");
-function oldCode(code: string, stored: OldCode) {
-  if (stored === 0) return `${code.slice(0, 3)}  `;
-  return stored === 1 ? code.slice(0, 5) : stored;
+function oldCode(code: string, stored: format.OldCode) {
+  if (stored === format.OLD_PREFIX_3) return `${code.slice(0, 3)}  `;
+  return stored === format.OLD_PREFIX_5 ? code.slice(0, 5) : stored;
 }
 
-// 読みは頻出するUTF-16符号単位を1バイトで表す。0は終端、255は原文2バイト。
 function readKana(bytes: Uint8Array, alphabet: string) {
   // 未参照の行は終端だけを探し、開始位置を再利用する。
   const starts = [0];
@@ -32,16 +22,16 @@ function readKana(bytes: Uint8Array, alphabet: string) {
       let cursor = starts[starts.length - 1];
       while (starts.length <= row && cursor < bytes.length) {
         const id = bytes[cursor++];
-        if (id === 255) cursor += 2;
-        else if (id === 0) starts.push(cursor);
+        if (id === format.KANA_ESCAPE) cursor += 2;
+        else if (id === format.KANA_END) starts.push(cursor);
       }
     }
     let pos = starts[row];
     let text = "";
     while (pos < bytes.length) {
       const id = bytes[pos++];
-      if (id === 0) return text;
-      if (id === 255) {
+      if (id === format.KANA_END) return text;
+      if (id === format.KANA_ESCAPE) {
         if (pos + 2 > bytes.length) break;
         text += String.fromCharCode(bytes[pos++] | (bytes[pos++] << 8));
       } else {
@@ -88,7 +78,7 @@ function parseChunk(bytes: Uint8Array, alphabet: Uint8Array) {
     officeCities,
     officeOldCodes,
     postOffices,
-  ]: PostalText = JSON.parse(
+  ]: format.PostalText = JSON.parse(
     decodeSuffixes(alphabet, data.subarray(textStart)),
   );
   const n = towns.length,
@@ -152,7 +142,7 @@ export function createPostalTable(
   kana?: Reader,
 ) {
   const groups = new Map<string, ReturnType<typeof parseChunk> | null>();
-  const cities = new Map<string, Record<string, City>>();
+  const cities = new Map<string, Record<string, format.City>>();
   const cache = new Map<string, LiteAddress>();
   let textAlphabet: Uint8Array | undefined;
   let alphabet: string | undefined;
@@ -176,7 +166,7 @@ export function createPostalTable(
     const key = `c${jis.slice(0, 2)}`;
     let block = cities.get(key);
     if (!block) {
-      block = metadata<Record<string, City>>(chunk, key);
+      block = metadata<Record<string, format.City>>(chunk, key);
       cities.set(key, block);
     }
     return block[jis];
@@ -224,10 +214,10 @@ export function createPostalTable(
                 ? kanaReader(kana, "common")(town)
                 : read(group.readingRows().town[i]),
           }),
-        multiPostalCode: Boolean(flags & 1),
-        koazabanchi: Boolean(flags & 2),
-        chome: Boolean(flags & 4),
-        multiTown: Boolean(flags & 8),
+        multiPostalCode: Boolean(flags & format.MULTI_POSTAL_CODE),
+        koazabanchi: Boolean(flags & format.KOAZABANCHI),
+        chome: Boolean(flags & format.CHOME),
+        multiTown: Boolean(flags & format.MULTI_TOWN),
       };
     } else {
       const j = findCode(offices.codes, suffix);
