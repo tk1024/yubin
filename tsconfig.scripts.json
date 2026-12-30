@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "outDir": "raw/tools",
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false
+  },
+  "exclude": ["scripts/check-town-update.ts"],
+  "include": ["build.config.ts", "scripts/*.ts", "scripts/benchmark/*.ts"]
+}

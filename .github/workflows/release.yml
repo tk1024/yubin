@@ -38,10 +38,13 @@ jobs:
       - name: Install dependencies
         run: pnpm --filter yubin install --frozen-lockfile
 
+      - name: Compile release scripts
+        run: pnpm build:scripts
+
       - name: Recover the last published GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: pnpm exec tsx scripts/github-release.ts
+        run: node raw/tools/scripts/github-release.js
 
       - name: Download and validate postal data
         run: pnpm download:data
@@ -51,7 +54,7 @@ jobs:
 
       - name: Compare with the published package and select version
         id: plan
-        run: pnpm exec tsx scripts/prepare-release.ts
+        run: node raw/tools/scripts/prepare-release.js
 
       - name: Validate data and package
         run: pnpm lint && pnpm typecheck && pnpm test --exclude "playground/**" && pnpm build
@@ -99,14 +102,14 @@ jobs:
         if: steps.publish.outcome == 'success' && steps.plan.outputs.publish == 'true'
         env:
           VERSION: ${{ steps.plan.outputs.version }}
-        run: pnpm exec tsx scripts/wait-for-publication.ts
+        run: node raw/tools/scripts/wait-for-publication.js
 
       - name: Create GitHub Release
         id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.plan.outputs.version }}
-        run: pnpm exec tsx scripts/github-release.ts
+        run: node raw/tools/scripts/github-release.js
 
       - name: Summarize update
         if: always()

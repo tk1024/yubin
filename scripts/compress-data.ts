@@ -1,6 +1,5 @@
 import { deepStrictEqual } from "node:assert";
 import { availableParallelism } from "node:os";
-import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { deflateSync, inflateSync } from "fflate";
 
@@ -45,7 +44,7 @@ export async function withCompression<T>(
       let worker = idle.pop();
       if (!worker) {
         if (workers.length >= limit) return;
-        const created = new Worker(join(__dirname, "zopfli-worker.cjs"));
+        const created = new Worker("./scripts/zopfli-worker.cjs");
         workers.push(created);
         created.on("error", fail);
         created.on("exit", (code) => {

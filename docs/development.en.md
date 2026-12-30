@@ -28,6 +28,8 @@ Run Knip after `pnpm test:playground`, which includes the build, so it can resol
 
 ## Building the library
 
+The dictionary and library build commands run `pnpm build:scripts` to compile the development scripts into `raw/tools/`. Run the scripts from the repository root.
+
 `pnpm build` follows the five public entry points in `tsconfig.build.json`. The build script in `build.config.ts` generates declarations with the TypeScript 7.1 synchronous API (`typescript/sync`) and compiles each module to ESM and CommonJS with esbuild. Emitting separate files lets the standard and lite entry points share the address dictionary cache.
 
 Use extensionless relative paths to import TypeScript files under `src/`. The build rewrites references in JavaScript and declarations for each format. Both formats share dictionaries through `#dict/*` imports in place of `__generated__/*.cjs`.
