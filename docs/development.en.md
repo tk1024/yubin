@@ -102,6 +102,14 @@ Use the existing `release.yml` for npm Trusted Publishing. You can also start `R
 
 If the version in `package.json` on main is higher than the published version, the next scheduled run publishes it. For data-only releases, keep npm’s `latest` tag on the newest stable version. The workflow summary includes the published version and data hashes alongside the run status.
 
+### Recovering an interrupted dictionary build
+
+`pnpm build:data` and `pnpm build:address-index` stage the dictionaries and manifest in `raw/.dictionary-build/`. If an interruption or a failed rollback leaves this directory behind, the next build stops to protect the backups.
+
+1. Confirm that no dictionary build is running in this working directory. Rename `raw/.dictionary-build/` to keep a copy.
+2. If the copy contains `next/`, the swap did not finish. Restore `previous/` to `src/__generated__/` and `previous.json` to `postal-data.json` at the repository root, skipping any missing backup. Move any existing destination aside first. If `next/` is absent, leave the backups alone because cleanup after a successful swap may have partially removed them.
+3. Rerun the original build command. Wait for it to succeed before using the dictionaries or deleting the saved copy.
+
 ## Developing the Playground
 
 Run these commands from the repository root.

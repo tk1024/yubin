@@ -1,13 +1,13 @@
-import { load } from "./__generated__/chunks.cjs";
 import { load as loadKana } from "./__generated__/kana.cjs";
 import { officeTable } from "./address/office";
 import { chunkReader } from "./dictionary";
 import { normalizePostalCode } from "./normalize";
 import { createPostalTable } from "./parse-chunk";
+import { postalBlocks } from "./postal-blocks";
 import type { Address } from "./types";
 
 const lookup = createPostalTable(
-  chunkReader(load),
+  postalBlocks,
   officeTable.lookup,
   chunkReader(loadKana),
 );
@@ -20,5 +20,6 @@ const lookup = createPostalTable(
  */
 export function getAddress(postalCode: string): Address | null {
   const normalized = normalizePostalCode(postalCode);
-  return normalized === null ? null : lookup(normalized);
+  const result = normalized === null ? null : lookup(normalized);
+  return result && { ...result };
 }

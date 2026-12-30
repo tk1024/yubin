@@ -1,12 +1,8 @@
 import { deepStrictEqual } from "node:assert";
 import { deflateSync } from "fflate";
 import { type OfficeRow, officeKey } from "../src/address/office-key";
-import {
-  type City,
-  createPostalTable,
-  type OldCode,
-  type PostalText,
-} from "../src/parse-chunk";
+import { createPostalBlocks, createPostalTable } from "../src/parse-chunk";
+import * as format from "../src/postal-format";
 import type { Address, KenAllAddress } from "../src/types";
 import { createSuffixEncoder } from "./pack-suffixes";
 import { writeVarint } from "./varint";
@@ -16,12 +12,12 @@ function json(value: unknown) {
 }
 
 // JISコードが同じでも表記や読みが異なる場合は、その行の値を優先する。
-function cityDictionary(master: Map<string, City>) {
-  const values: (string | City)[] = [];
+function cityDictionary(master: Map<string, format.City>) {
+  const values: (string | format.City)[] = [];
   const readings: string[] = [];
   const ids = new Map<string, number>();
   function intern(row: Address) {
-    const city: City = [row.jisCode, row.prefecture, row.city];
+    const city: format.City = [row.jisCode, row.prefecture, row.city];
     const kana =
       row.source === "ken_all" ? [row.prefectureKana, row.cityKana] : [];
     const key = JSON.stringify([...city, ...kana]);
@@ -72,35 +68,42 @@ function packKana(strings: string[], symbols: Map<string, number>) {
     for (let i = 0; i < s.length; i++) {
       const id = symbols.get(s[i]);
       if (id) kana.push(id);
-      else kana.push(255, s.charCodeAt(i) & 255, s.charCodeAt(i) >>> 8);
+      else
+        kana.push(
+          format.KANA_ESCAPE,
+          s.charCodeAt(i) & 255,
+          s.charCodeAt(i) >>> 8,
+        );
     }
-    kana.push(0);
+    kana.push(format.KANA_END);
   }
   return deflateSync(Uint8Array.from(kana));
 }
 
-function oldCode(row: Address): OldCode {
-  if (row.oldPostalCode === `${row.postalCode.slice(0, 3)}  `) return 0;
-  if (row.oldPostalCode === row.postalCode.slice(0, 5)) return 1;
+function oldCode(row: Address): format.OldCode {
+  if (row.oldPostalCode === `${row.postalCode.slice(0, 3)}  `)
+    return format.OLD_PREFIX_3;
+  if (row.oldPostalCode === row.postalCode.slice(0, 5))
+    return format.OLD_PREFIX_5;
   return row.oldPostalCode;
 }
 
 function packGroup(
   rows: Address[],
-  master: Map<string, City>,
+  master: Map<string, format.City>,
   symbols: Map<string, number>,
   common: Map<string, number>,
 ) {
   const cities = cityDictionary(master);
   const officeCities = cityDictionary(master);
   const deltas: number[] = [],
-    oldCodes: OldCode[] = [],
+    oldCodes: format.OldCode[] = [],
     cityIds: number[] = [];
-  const towns: PostalText[2] = [],
+  const towns: format.PostalText[2] = [],
     townKana: string[] = [],
     flags: number[] = [];
   const officeDeltas: number[] = [],
-    officeOldCodes: OldCode[] = [],
+    officeOldCodes: format.OldCode[] = [],
     officeCityIds: number[] = [];
   const townLengths: number[] = [],
     nameLengths: number[] = [];
@@ -120,10 +123,10 @@ function packGroup(
       towns.push(id ?? row.town);
       if (id === undefined) townKana.push(row.townKana);
       flags.push(
-        Number(row.multiPostalCode) |
-          (Number(row.koazabanchi) << 1) |
-          (Number(row.chome) << 2) |
-          (Number(row.multiTown) << 3),
+        (row.multiPostalCode ? format.MULTI_POSTAL_CODE : 0) |
+          (row.koazabanchi ? format.KOAZABANCHI : 0) |
+          (row.chome ? format.CHOME : 0) |
+          (row.multiTown ? format.MULTI_TOWN : 0),
       );
     } else {
       officeDeltas.push(suffix - previousOffice);
@@ -150,7 +153,7 @@ function packGroup(
   ]) {
     for (const n of column) writeVarint(numbers, n);
   }
-  const text: PostalText = [
+  const text: format.PostalText = [
     cities.values,
     oldCodes,
     towns,
@@ -172,7 +175,7 @@ export function packPostalChunks(
   entries: Iterable<Address>,
   lookup: (size: number, code: string) => OfficeRow,
 ) {
-  const master = new Map<string, City>();
+  const master = new Map<string, format.City>();
   const freq = new Map<string, number>();
   const groups = new Map<string, Address[]>();
   for (const row of [...entries].sort(
@@ -191,7 +194,7 @@ export function packPostalChunks(
   }
   const alphabet = [...freq]
     .sort(([a, x], [b, y]) => y - x || a.charCodeAt(0) - b.charCodeAt(0))
-    .slice(0, 254)
+    .slice(0, format.KANA_ESCAPE - 1)
     .map(([c]) => c);
   const symbols = new Map(alphabet.map((c, i) => [c, i + 1]));
   const common = commonTowns(groups);
@@ -206,7 +209,7 @@ export function packPostalChunks(
     ),
     alphabet: deflateSync(json(alphabet.join(""))),
   };
-  const regions = new Map<string, Record<string, City>>();
+  const regions = new Map<string, Record<string, format.City>>();
   for (const [jis, city] of master) {
     const key = `c${jis.slice(0, 2)}`;
     const block = regions.get(key) ?? {};
@@ -215,7 +218,7 @@ export function packPostalChunks(
   }
   for (const [key, block] of regions) chunks[key] = deflateSync(json(block));
   const get = createPostalTable(
-    (key) => chunks[key],
+    createPostalBlocks((key) => chunks[key]),
     lookup,
     (key) => kana[key],
   );

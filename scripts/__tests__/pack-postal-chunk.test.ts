@@ -1,6 +1,7 @@
+import { inflateSync } from "fflate";
 import { expect, it, vi } from "vitest";
 import type { OfficeRow } from "../../src/address/office-key";
-import { createPostalTable } from "../../src/parse-chunk";
+import { createPostalBlocks, createPostalTable } from "../../src/parse-chunk";
 import type { Address, JigyosyoAddress, KenAllAddress } from "../../src/types";
 import { readVarints } from "../../src/varint";
 import { packPostalChunks } from "../pack-postal-chunk";
@@ -46,6 +47,17 @@ function lookup(_size: number, code: string): OfficeRow {
   ];
 }
 
+function openTable(
+  { chunks, kana }: ReturnType<typeof packPostalChunks>,
+  office = lookup,
+) {
+  return createPostalTable(
+    createPostalBlocks((key) => chunks[key]),
+    office,
+    (key) => kana[key],
+  );
+}
+
 it("下5桁のゼロ・旧番号の空白・同じ自治体コードの別表記・事業所の記号を保つ", () => {
   const rows: Address[] = [
     office,
@@ -55,15 +67,11 @@ it("下5桁のゼロ・旧番号の空白・同じ自治体コードの別表記
   ];
   const bytes = packPostalChunks(rows, lookup);
   expect(bytes).toEqual(packPostalChunks([...rows].reverse(), lookup));
-  const decoded = createPostalTable(
-    (key) => bytes.chunks[key],
-    lookup,
-    (key) => bytes.kana[key],
-  );
+  const decoded = openTable(bytes);
   for (const row of rows) expect(decoded(row.postalCode)).toEqual(row);
 });
 
-it("標準の4フラグを全組合せで復元する", () => {
+it("標準の4フラグを全16通りで既存のバイト列に保存し復元する", () => {
   const rows = Array.from({ length: 16 }, (_, i) => ({
     ...standard,
     postalCode: String(10000 + i).padStart(7, "0"),
@@ -72,37 +80,29 @@ it("標準の4フラグを全組合せで復元する", () => {
     chome: !!(i & 4),
     multiTown: !!(i & 8),
   }));
-  const { chunks, kana } = packPostalChunks(rows, lookup);
-  const get = createPostalTable(
-    (k) => chunks[k],
-    lookup,
-    (k) => kana[k],
+  const packed = packPostalChunks(rows, lookup);
+  // 事業所のないチャンクでは、文字列領域の直前に1行1バイトのフラグ列がある。
+  const data = Buffer.from(inflateSync(packed.chunks["00"]));
+  const textStart = data.readUInt32LE(0);
+  expect([...data.subarray(textStart - rows.length, textStart)]).toEqual(
+    rows.map((_, i) => i),
   );
+  const get = openTable(packed);
   expect(rows.map((row) => get(row.postalCode))).toEqual(rows);
 });
 
 it("事業所だけのチャンクを扱い、不一致の参照は生成時に検出する", () => {
-  const { chunks, kana } = packPostalChunks([office], lookup);
-  expect(
-    createPostalTable(
-      (k) => chunks[k],
-      lookup,
-      (k) => kana[k],
-    )(office.postalCode),
-  ).toEqual(office);
+  const packed = packPostalChunks([office], lookup);
+  expect(openTable(packed)(office.postalCode)).toEqual(office);
   expect(() =>
     packPostalChunks([{ ...office, companyName: "別会社" }], lookup),
   ).toThrow();
 });
 
 it("同じ上2桁に事業所があっても、該当する番号が引かれるまで参照しない", () => {
-  const { chunks, kana } = packPostalChunks([office, standard], lookup);
+  const packed = packPostalChunks([office, standard], lookup);
   const offices = vi.fn(lookup);
-  const get = createPostalTable(
-    (k) => chunks[k],
-    offices,
-    (k) => kana[k],
-  );
+  const get = openTable(packed, offices);
   expect(get("0001111")).toBeNull();
   expect(get("0011111")).toBeNull();
   expect(get(standard.postalCode)).toEqual(standard);
@@ -115,14 +115,8 @@ it("同じ上2桁に事業所があっても、該当する番号が引かれる
 it("記号表の上限を超えた文字とサロゲートペアを復元する", () => {
   const townKana = `${Array.from({ length: 300 }, (_, i) => String.fromCharCode(0x3000 + i)).join("")}𠮷`;
   const row = { ...standard, townKana, oldPostalCode: "00100" };
-  const { chunks, kana } = packPostalChunks([row], lookup);
-  expect(
-    createPostalTable(
-      (k) => chunks[k],
-      lookup,
-      (k) => kana[k],
-    )(row.postalCode),
-  ).toEqual(row);
+  const packed = packPostalChunks([row], lookup);
+  expect(openTable(packed)(row.postalCode)).toEqual(row);
 });
 
 it("可変長整数の境界値を保存し、切れた列や桁あふれを検出する", () => {
@@ -137,6 +131,44 @@ it("可変長整数の境界値を保存し、切れた列や桁あふれを検�
   expect(() => writeVarint([], 2 ** 32)).toThrow();
 });
 
+it.each([
+  "通常版",
+  "軽量版",
+])("%sを先に引いても住所辞書は一度だけ展開する", (first) => {
+  const rows = [standard, { ...standard, postalCode: "0200000" }];
+  const { chunks, kana } = packPostalChunks(rows, lookup);
+  const core = vi.fn((key: string) => chunks[key]);
+  const readings = vi.fn((key: string) => kana[key]);
+  const blocks = createPostalBlocks(core);
+  const lite = createPostalTable(blocks, lookup);
+  const full = createPostalTable(blocks, lookup, readings);
+  const checkFull = () => {
+    for (const row of rows) expect(full(row.postalCode)).toEqual(row);
+  };
+  const checkLite = () => {
+    for (const row of rows) {
+      const result = lite(row.postalCode);
+      expect(result?.town).toBe(row.town);
+      expect(result).not.toHaveProperty("townKana");
+    }
+  };
+  if (first === "通常版") {
+    checkFull();
+    checkLite();
+  } else {
+    checkLite();
+    expect(readings).not.toHaveBeenCalled();
+    checkFull();
+  }
+  expect(core.mock.calls.flat().sort()).toEqual([
+    "00",
+    "02",
+    "alphabet",
+    "c01",
+    "common",
+  ]);
+});
+
 it("同名異読と共通化しない町域を混在させても読みと住所の対応を保つ", () => {
   const rows = [
     standard,
@@ -149,8 +181,9 @@ it("同名異読と共通化しない町域を混在させても読みと住所�
   const { chunks, kana } = packPostalChunks(rows, lookup);
   const core = vi.fn((key: string) => chunks[key]);
   const readings = vi.fn((key: string) => kana[key]);
-  const lite = createPostalTable(core, lookup);
-  const get = createPostalTable(core, lookup, readings);
+  const blocks = createPostalBlocks(core);
+  const lite = createPostalTable(blocks, lookup);
+  const get = createPostalTable(blocks, lookup, readings);
   for (const row of rows) {
     expect(get(row.postalCode)).toEqual(row);
     expect(lite(row.postalCode)).toEqual(
@@ -162,7 +195,7 @@ it("同名異読と共通化しない町域を混在させても読みと住所�
   expect(core).toHaveBeenCalledWith("common");
   expect(readings).toHaveBeenCalledWith("common");
   expect(() =>
-    createPostalTable(core, lookup, () => undefined)(standard.postalCode),
+    createPostalTable(blocks, lookup, () => undefined)(standard.postalCode),
   ).toThrow("Missing postal data");
 });
 
@@ -175,12 +208,7 @@ it("上2桁の境界と下5桁が16ビットに収まらない番号を区別す
     "0199999",
     "0200000",
   ].map((postalCode) => ({ ...standard, postalCode }));
-  const { chunks, kana } = packPostalChunks(rows, lookup);
-  const get = createPostalTable(
-    (k) => chunks[k],
-    lookup,
-    (k) => kana[k],
-  );
+  const get = openTable(packPostalChunks(rows, lookup));
   for (const row of rows) expect(get(row.postalCode)).toEqual(row);
   expect(get("0199998")).toBeNull();
 });
@@ -194,7 +222,11 @@ it("未登録番号では読みを開かず、事業所を先に引いても町�
   };
   const { chunks, kana } = packPostalChunks([rare, office], lookup);
   const readings = vi.fn((key: string) => kana[key]);
-  const get = createPostalTable((key) => chunks[key], lookup, readings);
+  const get = createPostalTable(
+    createPostalBlocks((key) => chunks[key]),
+    lookup,
+    readings,
+  );
   expect(get("0019998")).toBeNull();
   expect(readings).not.toHaveBeenCalled();
   expect(get(office.postalCode)).toEqual(office);
