@@ -1,7 +1,7 @@
 import { deepStrictEqual } from "node:assert";
 import { deflateSync } from "fflate";
 import { type OfficeRow, officeKey } from "../src/address/office-key";
-import { createPostalTable } from "../src/parse-chunk";
+import { createPostalBlocks, createPostalTable } from "../src/parse-chunk";
 import * as format from "../src/postal-format";
 import type { Address, KenAllAddress } from "../src/types";
 import { createSuffixEncoder } from "./pack-suffixes";
@@ -218,7 +218,7 @@ export function packPostalChunks(
   }
   for (const [key, block] of regions) chunks[key] = deflateSync(json(block));
   const get = createPostalTable(
-    (key) => chunks[key],
+    createPostalBlocks((key) => chunks[key]),
     lookup,
     (key) => kana[key],
   );

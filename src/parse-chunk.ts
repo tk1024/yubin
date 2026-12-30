@@ -127,36 +127,11 @@ function metadata<T>(reader: Reader, key: string): T {
   return JSON.parse(decoder.decode(unpack(reader, key)));
 }
 
-export function createPostalTable(
-  chunk: Reader,
-  office: OfficeLookup,
-): (code: string) => LiteAddress | null;
-export function createPostalTable(
-  chunk: Reader,
-  office: OfficeLookup,
-  kana: Reader,
-): (code: string) => Address | null;
-export function createPostalTable(
-  chunk: Reader,
-  office: OfficeLookup,
-  kana?: Reader,
-) {
+export function createPostalBlocks(chunk: Reader) {
   const groups = new Map<string, ReturnType<typeof parseChunk> | null>();
   const cities = new Map<string, Record<string, format.City>>();
-  const cache = new Map<string, LiteAddress>();
   let textAlphabet: Uint8Array | undefined;
-  let alphabet: string | undefined;
   let towns: string[] | undefined;
-  const readings = new Map<string, ReturnType<typeof readKana>>();
-  function kanaReader(reader: Reader, key: string) {
-    let read = readings.get(key);
-    if (!read) {
-      alphabet ??= metadata<string>(reader, "alphabet");
-      read = readKana(unpack(reader, key), alphabet);
-      readings.set(key, read);
-    }
-    return read;
-  }
   function townName(ref: string | number) {
     if (typeof ref === "string") return ref;
     towns ??= metadata<string[]>(chunk, "common");
@@ -171,10 +146,7 @@ export function createPostalTable(
     }
     return block[jis];
   }
-  return (postalCode: string): LiteAddress | null => {
-    const cached = cache.get(postalCode);
-    if (cached) return cached;
-    const prefix = postalCode.slice(0, 2);
+  function groupFor(prefix: string) {
     let group = groups.get(prefix);
     if (group === undefined) {
       const bytes = chunk(prefix);
@@ -184,6 +156,44 @@ export function createPostalTable(
       } else group = null;
       groups.set(prefix, group);
     }
+    return group;
+  }
+  return { groupFor, city, townName };
+}
+
+type PostalBlocks = ReturnType<typeof createPostalBlocks>;
+
+export function createPostalTable(
+  blocks: PostalBlocks,
+  office: OfficeLookup,
+): (code: string) => LiteAddress | null;
+export function createPostalTable(
+  blocks: PostalBlocks,
+  office: OfficeLookup,
+  kana: Reader,
+): (code: string) => Address | null;
+export function createPostalTable(
+  { groupFor, city, townName }: PostalBlocks,
+  office: OfficeLookup,
+  kana?: Reader,
+) {
+  const cache = new Map<string, LiteAddress>();
+  let alphabet: string | undefined;
+  const readings = new Map<string, ReturnType<typeof readKana>>();
+  function kanaReader(reader: Reader, key: string) {
+    let read = readings.get(key);
+    if (!read) {
+      alphabet ??= metadata<string>(reader, "alphabet");
+      read = readKana(unpack(reader, key), alphabet);
+      readings.set(key, read);
+    }
+    return read;
+  }
+  return (postalCode: string): LiteAddress | null => {
+    const cached = cache.get(postalCode);
+    if (cached) return cached;
+    const prefix = postalCode.slice(0, 2);
+    const group = groupFor(prefix);
     if (!group) return null;
     const suffix = Number(postalCode.slice(2));
     const { standard, offices } = group;
