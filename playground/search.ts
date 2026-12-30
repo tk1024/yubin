@@ -1,7 +1,14 @@
-import { getAddress } from "yubin";
-import { getAddress as getLiteAddress } from "yubin/lite";
-
 export type Mode = "postal" | "reverse" | "suggest";
+
+export function parseHash(hash: string) {
+  const mode: Mode =
+    hash === "#reverse"
+      ? "reverse"
+      : hash === "#suggest"
+        ? "suggest"
+        : "postal";
+  return { mode, lite: hash === "#lite" };
+}
 
 export function planSearch(
   mode: Mode,
@@ -59,8 +66,11 @@ function timed<S extends Search, T>(search: S, lookup: () => T) {
 export async function loadLookup(search: Search) {
   switch (search.mode) {
     case "postal": {
-      const lookup = search.path === "yubin/lite" ? getLiteAddress : getAddress;
-      return timed(search, () => lookup(search.input));
+      const { getAddress } =
+        search.path === "yubin/lite"
+          ? await import("yubin/lite")
+          : await import("yubin");
+      return timed(search, () => getAddress(search.input));
     }
     case "reverse": {
       const { resolvePostalCode } = await import("yubin/reverse");

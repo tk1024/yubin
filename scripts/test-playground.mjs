@@ -1,6 +1,7 @@
 // 辞書生成後、初回のみ pnpm exec playwright install chromium を実行。
 // pnpm test:playground で本番と同じビルドをChromiumで確認する。
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { preview } from "vite";
@@ -24,7 +25,7 @@ after(async () => {
   await Promise.all([browser?.close(), server?.close()]);
 });
 
-async function open(t, hash = "") {
+async function open(t, hash = "", scripts) {
   const page = await browser.newPage();
   const errors = [];
   const url = server.resolvedUrls.local[0];
@@ -42,6 +43,11 @@ async function open(t, hash = "") {
     await page.close();
     assert.deepEqual(errors, []);
   });
+  if (scripts) {
+    page.on("response", (response) => {
+      if (response.url().endsWith(".js")) scripts.push(response);
+    });
+  }
   await page.goto(url + hash);
   return page;
 }
@@ -62,6 +68,64 @@ function checkPage(page, input, offset = 0) {
     suggest(input, { limit: 10, offset }),
   );
 }
+
+// Vite が埋め込む辞書の先頭バイトを照合し、共有チャンクへの混入も検出する。
+const dictionaries = ["address", "chunks", "kana", "offices", "reverse"];
+for (const [hash, code, value, expected] of [
+  ["#postal", '"yubin"', getAddress("150-0001"), ["chunks", "kana", "offices"]],
+  ["#lite", '"yubin/lite"', getLiteAddress("150-0001"), ["chunks", "offices"]],
+  [
+    "#reverse",
+    '"yubin/reverse"',
+    resolvePostalCode("大阪市北区梅田"),
+    ["address", "offices", "reverse"],
+  ],
+  [
+    "#suggest",
+    '"yubin/suggest"',
+    suggest("中央区", { limit: 10 }),
+    ["address"],
+  ],
+]) {
+  test(`${hash} で開くと必要な辞書だけを読み込む`, async (t) => {
+    const scripts = [];
+    const page = await open(t, hash, scripts);
+    await checkResult(page, code, value);
+    const sources = await Promise.all(scripts.map((res) => res.text()));
+    const loaded = dictionaries.filter((name) => {
+      const bytes = readFileSync(`dist/data/${name}.bin`);
+      const prefix = bytes.subarray(0, 96).toString("base64");
+      return sources.some((source) => source.includes(prefix));
+    });
+    assert.deepEqual(loaded, expected);
+  });
+}
+
+test("ハッシュ変更時は軽量版の指定を反映する", async (t) => {
+  const page = await open(t, "#suggest");
+  await checkPage(page, "中央区");
+  await page.evaluate(() => {
+    location.hash = "lite";
+  });
+  await checkResult(page, '"yubin/lite"', getLiteAddress("150-0001"));
+  assert.equal(await page.locator("#lite").isChecked(), true);
+});
+
+test("IME変換中は結果、コード、JSONのコピーをまとめて止める", async (t) => {
+  const page = await open(t);
+  await checkResult(page, '"yubin"', getAddress("150-0001"));
+  const input = page.locator("#query");
+  await input.dispatchEvent("compositionstart");
+  await input.dispatchEvent("input", { isComposing: true });
+  const buttons = page.locator("#output button, [data-copy]");
+  assert.equal(await buttons.count(), 3);
+  for (const button of await buttons.all())
+    assert.equal(await button.isDisabled(), true);
+  await input.dispatchEvent("compositionend");
+  await page.locator('[data-copy="json"]:enabled').waitFor();
+  for (const button of await buttons.all())
+    assert.equal(await button.isEnabled(), true);
+});
 
 test("通常版・軽量版・逆引き・サジェストでコードと結果が一致し、モード切り替えで先頭に戻る", async (t) => {
   const page = await open(t);

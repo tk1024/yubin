@@ -5,6 +5,7 @@ import { Editor, Icon, Results } from "./render";
 import {
   loadLookup,
   type Mode,
+  parseHash,
   planSearch,
   type Search,
   type SearchResult,
@@ -32,12 +33,6 @@ const modes = {
   },
 };
 
-function example() {
-  const hash = location.hash.slice(1);
-  const mode: Mode = hash === "reverse" || hash === "suggest" ? hash : "postal";
-  return { mode, lite: hash === "lite" };
-}
-
 type Form = {
   mode: Mode;
   lite: boolean;
@@ -48,7 +43,7 @@ type Form = {
 
 function initialForm(): Form {
   return {
-    ...example(),
+    ...parseHash(location.hash),
     offset: 0,
     phase: "submitted",
     inputs: {
@@ -77,11 +72,8 @@ function useSearch(form: Form) {
     let cancelled = false;
     async function run() {
       const search = plan(form);
-      if (!search.input.trim()) {
-        setView({ form, search });
-        return;
-      }
-      if (search.mode !== "postal") setView({ form, search });
+      setView({ form, search });
+      if (!search.input.trim()) return;
       try {
         const lookup = await loadLookup(search);
         if (!cancelled) setView({ form, search, result: lookup() });
@@ -117,7 +109,7 @@ function Playground() {
 
   useEffect(() => {
     function openExample() {
-      const next = example();
+      const next = parseHash(location.hash);
       setForm((current) => ({
         ...current,
         ...next,
@@ -303,7 +295,12 @@ function Playground() {
             </div>
           </div>
         </section>
-        <Editor code={snippet(search)} json={json} copy={copy} />
+        <Editor
+          code={snippet(search)}
+          json={json}
+          copy={copy}
+          disabled={disabled}
+        />
       </div>
       <output id="notice">{notice}</output>
     </>
