@@ -56,8 +56,8 @@ const markers = new Set([
 
 function parseSections(markdown, locale) {
   const sections = new Map();
-  // コード例の中に書かれたマーカーは区切りとして扱わない。
   let current;
+  // コード例の中に書かれたマーカーは区切りとして扱わない。
   for (const token of marked.lexer(markdown)) {
     const marker =
       token.type === "html" &&
