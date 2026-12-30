@@ -17,6 +17,7 @@ pnpm build:data
 pnpm typecheck
 pnpm test
 pnpm build
+pnpm check:package
 pnpm exec knip
 pnpm build:playground
 pnpm exec playwright install --only-shell chromium
@@ -49,7 +50,7 @@ Knip は配布用の辞書への参照も調べるため、ビルド後に実行
 
 `pnpm download:data` で取得した日本郵便の CSV と、デジタル庁の町字マスターから作ったスナップショットを `pnpm build:data` で上記の辞書に変換します。[出典と利用条件](../DATA-LICENSES.md) のほか、CSV の SHA-256 は [postal-data.json](../postal-data.json)、スナップショットの取得記録は [snapshots/towns.json](../snapshots/towns.json) で確認できます。
 
-`pnpm build` の後に `pnpm check:package` を実行します。CI でも同じ検査を実行します。
+`pnpm build` の後に `pnpm check:package` を実行します。
 
 - `npm pack` の成果物に含まれるコード・型・辞書を手元のビルドと照合し、取得記録と利用条件の同梱を確認します。同じビルドの既存ファイルは `pnpm check:package ./yubin-x.y.z.tgz` で検査できます。
 - publint と Are the Types Wrong? で全5エントリの公開設定と型解決を検査します。

@@ -17,6 +17,7 @@ pnpm build:data
 pnpm typecheck
 pnpm test
 pnpm build
+pnpm check:package
 pnpm exec knip
 pnpm build:playground
 pnpm exec playwright install --only-shell chromium
@@ -49,7 +50,7 @@ Postal code lookup decompresses a group of business names only when the code mat
 
 `pnpm build:data` generates the dictionaries above from the Japan Post CSV files fetched by `pnpm download:data` and a snapshot of the Digital Agency’s town register. See [sources and terms](../DATA-LICENSES.md), [CSV checksums](../postal-data.json) and [snapshot metadata](../snapshots/towns.json).
 
-Run `pnpm check:package` after `pnpm build`. CI runs the same checks.
+Run `pnpm check:package` after `pnpm build`.
 
 - The script compares the code, declarations and dictionaries in the `npm pack` tarball with the local build and checks that it includes the data manifest and licensing information. To verify an existing tarball from the same build, run `pnpm check:package ./yubin-x.y.z.tgz`.
 - publint and Are the Types Wrong? check package metadata and type resolution for all five entry points.

@@ -43,7 +43,7 @@ async function check(tarball) {
     recursive: true,
     withFileTypes: true,
   })) {
-    if (!entry.isFile() || entry.name.endsWith(".bin")) continue;
+    if (!entry.isFile()) continue;
     checkFile(join(entry.parentPath, entry.name).split(sep).join("/"));
   }
 
