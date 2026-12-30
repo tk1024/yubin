@@ -35,13 +35,9 @@ function selectNumberRules(rules: Rule[], number: string) {
 
 function collectCandidates(towns: Town[], number: string, floor?: string) {
   const candidates: PostalCandidate[] = [];
-  let missing = false;
   let uncertain = false;
   for (const { address, rules } of towns) {
-    if (!rules) {
-      missing = true;
-      continue;
-    }
+    if (!rules) continue;
     // 番地を判定できない場合は全候補を残す。指定階がない場合は空配列を保つ。
     const selected = floor
       ? rules.filter(
@@ -52,7 +48,7 @@ function collectCandidates(towns: Town[], number: string, floor?: string) {
     for (const [postalCode, condition] of selected ?? rules)
       candidates.push({ source: "ken_all", address, postalCode, condition });
   }
-  return { candidates, missing, uncertain };
+  return { candidates, uncertain };
 }
 
 type TownQuery = {
@@ -72,16 +68,12 @@ export function resolveTowns({
   if (!towns.length)
     return { status: "notFound", postalCode: null, codes: [], candidates: [] };
   const floor = rest && !number ? floorCondition(rest) : undefined;
-  const { candidates, missing, uncertain } = collectCandidates(
-    towns,
-    number,
-    floor,
-  );
+  const { candidates, uncertain } = collectCandidates(towns, number, floor);
   const codes = [...new Set(candidates.map((c) => c.postalCode))];
   const result = { postalCode: null, codes, candidates };
   if (rest && !floor)
     return { ...result, status: "unresolved", reason: "unparsed" };
-  if (hasNonTown || missing)
+  if (hasNonTown || towns.some(({ rules }) => !rules))
     return { ...result, status: "unresolved", reason: "unmatched" };
   const gridWithoutUnit =
     /^\d+$/.test(number) &&
