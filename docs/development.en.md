@@ -1,0 +1,119 @@
+# Developing and maintaining yubin
+
+[README](../README.en.md) · [日本語](./development.md)
+
+## Measuring bundle size
+
+Run `pnpm size:browser` after `pnpm build`. The script measures browser bundles with all exports retained, minified by esbuild and compressed with gzip level 6 (1 KB = 1,000 B).
+
+## Dictionary structure and updates
+
+The build compresses the data with DEFLATE and packages the dictionaries in `dist/data/`. ESM and CommonJS share the same files.
+
+### Binary dictionaries
+
+| File | Contents | Used by |
+|---|---|---|
+| `chunks.bin` | Records grouped by the first two digits of the postal code, plus a dictionary of municipality names and common town names | Postal code lookup |
+| `kana.bin` | Kana readings of prefecture, municipality, town, and business names | Standard postal code lookup |
+| `offices.bin` | Business names and addresses grouped by name length | Postal code lookup and reverse lookup |
+| `address.bin` | Nationwide addresses and search index | Suggestions and reverse lookup |
+| `reverse.bin` | Postal codes and matching conditions by prefecture, plus a supplemental address index | Reverse lookup |
+
+Postal code lookup decompresses a group of business names only when the code matches a business in that group. Reverse lookup references addresses in the nationwide and supplemental indexes by ID. Always use files from the same build.
+
+### Updating the nationwide town and locality register
+
+Regular builds use the `snapshots/towns.jsonl.br` file checked into Git. Geographic restrictions prevent GitHub Actions runners outside Japan from downloading the official ZIP file, so updates to the register run separately from daily Japan Post updates.
+
+`pnpm check:towns` compares the last update date listed in the Digital Agency’s [public catalog](https://dataset.address-br.digital.go.jp/api/feed/dcat-us/1.1.json) description with the `Last-Modified` value recorded for the ZIP file. GitHub Actions runs this check daily at 09:53 JST and opens one issue per new version. The check fails if it cannot identify the download URL or update date.
+
+To update the snapshot, install the dependencies on a machine in Japan that can download the official ZIP file, then run the following commands.
+
+```bash
+pnpm update:towns
+pnpm download:data
+pnpm build:data
+pnpm test
+git diff -- snapshots/towns.json
+```
+
+`update:towns` validates the official ZIP file and discards obsolete records. Each array contains the prefecture, district, municipality, ward, town, smaller locality used for reverse lookup, and Kyoto street name, in that order. The command removes duplicates in order of first occurrence, writes one JSON array per line, and compresses the result with Brotli. The repository does not retain the original ZIP or CSV files.
+
+`snapshots/towns.json` records the download URL, upstream modification time, SHA-256 hashes of the ZIP, CSV, and compressed snapshot, the CSV row count, and the number of records before compression. Include this file and `towns.jsonl.br` in the same pull request. While the same upstream version is available, you can regenerate the snapshot and verify it with `git diff --exit-code -- snapshots/`. Once the publisher replaces the ZIP, you may no longer be able to retrieve the previous version.
+
+### Address data for development
+
+To verify mappings between locality IDs and postal codes, the development build combines both Japan Post files with the Digital Agency’s nationwide register and locality-to-postal-code mapping table. Install the dependencies, then run these commands in order.
+
+```bash
+pnpm download:address
+pnpm build:address
+```
+
+The build writes `raw/addresses.jsonl`. The `source` field identifies each record type.
+
+| source | Contents |
+|---|---|
+| `ken_all` / `jigyosyo` | Every Japan Post record, including towns and businesses that share a postal code |
+| `town` | Active localities matched by municipality code and locality ID, with Kyoto street names stored separately in `kyotoStreet` |
+| `unmatched` | Mappings with a missing locality ID, no standard postal code in the same municipality, or no matching active locality |
+| `manifest` | Final record with counts by type and SHA-256 hashes of the four input CSV files |
+
+`town.postalCodes` is an array of candidate postal codes. An empty array means no match was found. If there are multiple candidates, check conditions such as the city block (丁目) or lot number (番地). The npm package and daily releases exclude this intermediate dataset.
+
+The download URL and column definitions reflect the register’s December 2026 format. The Digital Agency will stop updating the old format after its [system migration](https://www.digital.go.jp/policies/base_registry_address/csv-format-change). Review both the URL and the column definitions to keep using the latest data.
+
+To build dictionaries from the intermediate data and Japan Post’s standard and business CSV files, run `pnpm build:address-index` next. The command writes `chunks.bin`, `kana.bin`, `address.bin`, `reverse.bin`, `offices.bin`, and their loader modules to `src/__generated__/`.
+
+### Downloading and verifying data for lookups and suggestions
+
+```bash
+pnpm install --frozen-lockfile
+pnpm download:data
+pnpm build:data
+pnpm typecheck && pnpm test && pnpm build
+```
+
+`download:data` downloads both Japan Post files and validates the HTTP responses, ZIP archives, character encodings, CSV formats, and minimum record counts.
+
+`build:data` verifies the compressed locality snapshot’s SHA-256 hash and record count, then builds the dictionaries for postal code lookup, suggestions, and reverse lookup. It records SHA-256 hashes and record counts for both Japan Post files in `postal-data.json`. The npm package includes this file so you can check which data it contains.
+
+For each dictionary, the build keeps the smaller output from standard DEFLATE and Zopfli with five iterations. For the nationwide and supplemental address ZIP archives, it compares individual entries and keeps the original archive if the rebuilt archive is larger. The build verifies that each dictionary decompresses to the same data as before recompression.
+
+The build uses the WebAssembly version of Zopfli as a development dependency with up to eight workers. Applications continue to decompress the dictionaries with `fflate`.
+
+The daily update workflow in `.github/workflows/release.yml` runs at 09:23 JST.
+
+1. Download both Japan Post files and validate them together with the locality snapshot in Git.
+2. Compare the data with `postal-data.json` in the latest published npm package. If the previous release lacks this file, treat the run as the first update.
+3. If the data has changed, select a patch version and run linting, type checks, tests, and the build.
+4. After verification, commit the version and download metadata to main, publish to npm, and create a GitHub Release.
+
+Changes to the locality register alone take effect in the next package release. If publication to npm fails, the next run can retry because it compares the data against the version actually available on npm.
+
+After npm accepts a publication request, scanning can delay availability. Only runs with a successful publication request poll npm every 30 seconds for up to 30 minutes. If the version is still unavailable, the workflow records “受付済み・取得未確認” (accepted, availability unconfirmed) in the summary and stops. Confirm that npm serves the version before rerunning the workflow.
+
+If only GitHub Release creation fails, the workflow retries that step before publishing the next version. The release tag points to the source commit recorded by npm, even if main has moved ahead. A failed download or npm query stops publication and marks the run as failed. The workflow uses the same CSV files throughout the run.
+
+To keep GitHub from disabling scheduled workflows due to inactivity, the workflow commits download metadata to main once a month even when the data is unchanged. GitHub Actions needs `contents: write` and permission to push to main. Adjust the update process if branch protection restricts writes.
+
+Use the existing `release.yml` for npm Trusted Publishing. You can also start `Release and update postal data` manually from GitHub Actions. Manual releases via `v*` tags remain supported. Make sure the tag matches the version in `package.json`.
+
+If the version in `package.json` on main is higher than the published version, the next scheduled run publishes it. For data-only releases, keep npm’s `latest` tag on the newest stable version. The workflow summary includes the published version and data hashes alongside the run status.
+
+## Developing the Playground
+
+Run these commands from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm download:data
+pnpm build:data
+pnpm build
+pnpm playground
+```
+
+Run `pnpm playground` for subsequent site changes. Run `pnpm build` again after editing the library.
+
+`pnpm build:playground` generates the static site in `playground/dist/`. With GitHub Actions configured as the Pages source, `.github/workflows/pages.yml` publishes the site on pushes to `main`.
