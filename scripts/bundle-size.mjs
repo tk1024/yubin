@@ -15,10 +15,10 @@ function workerSizes() {
     .filter(([key]) => key.startsWith("./async"))
     .map(([key, entry]) => {
       const suffix = key.slice("./async".length).replace("/", "-");
-      const worker = `yubin${suffix}.worker.mjs`;
+      const workerFile = `yubin${suffix}.worker.mjs`;
       const { outputFiles } = buildSync({
         absWorkingDir: root,
-        entryPoints: [entry.import.default, `dist/async/${worker}`],
+        entryPoints: [entry.import.default, `dist/async/${workerFile}`],
         outdir: "dist",
         outExtension: { ".js": ".mjs" },
         format: "esm",
@@ -28,17 +28,18 @@ function workerSizes() {
         target: "es2020",
         write: false,
       });
-      if (!outputFiles[0].text.includes(worker))
+      const [client, worker] = outputFiles;
+      if (!client.text.includes(workerFile))
         throw new Error(`Missing Worker URL for ${key}`);
-      const sizes = outputFiles.map(
+      const [clientGzip, workerGzip] = outputFiles.map(
         ({ contents }) => gzipSync(contents, { level: 6 }).length,
       );
       return {
         name: pkg.name + key.slice(1),
-        bytes: outputFiles[0].contents.length + outputFiles[1].contents.length,
-        gzip: sizes[0] + sizes[1],
-        clientGzip: sizes[0],
-        workerGzip: sizes[1],
+        bytes: client.contents.length + worker.contents.length,
+        gzip: clientGzip + workerGzip,
+        clientGzip,
+        workerGzip,
       };
     });
 }

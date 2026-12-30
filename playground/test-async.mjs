@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -9,6 +9,7 @@ import * as postal from "yubin";
 import * as lite from "yubin/lite";
 import * as reverse from "yubin/reverse";
 import * as suggest from "yubin/suggest";
+import { loadedDictionaries } from "./test-dictionaries.mjs";
 
 const sync = { postal, lite, suggest, reverse };
 const outDir = mkdtempSync(join(tmpdir(), "yubin-async-"));
@@ -53,15 +54,6 @@ after(async () => {
   await Promise.all([browser?.close(), server?.close()]);
   rmSync(outDir, { recursive: true, force: true });
 });
-
-const prefixes = ["address", "chunks", "kana", "offices", "reverse"].map(
-  (name) => {
-    const bytes = readFileSync(
-      new URL(`../dist/data/${name}.bin`, import.meta.url),
-    );
-    return [name, bytes.subarray(0, 96).toString("base64")];
-  },
-);
 
 for (const [mode, queries, dictionaries] of [
   [
@@ -114,16 +106,10 @@ for (const [mode, queries, dictionaries] of [
     });
     await page.goto(server.resolvedUrls.local[0]);
     assert.equal(starts, 0);
-    const loaded = async () => {
-      const sources = await Promise.all(scripts.map((script) => script.text()));
-      return prefixes
-        .filter(([, prefix]) => sources.some((s) => s.includes(prefix)))
-        .map(([name]) => name);
-    };
-    assert.deepEqual(await loaded(), []);
+    assert.deepEqual(await loadedDictionaries(scripts), []);
     await page.evaluate((name) => window.yubin[name].preload(), mode);
     assert.equal(starts, 1);
-    assert.deepEqual(await loaded(), dictionaries);
+    assert.deepEqual(await loadedDictionaries(scripts), dictionaries);
     await page.context().setOffline(true);
     const actual = await page.evaluate(
       ([name, requests]) =>
