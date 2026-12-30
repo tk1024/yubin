@@ -1,6 +1,6 @@
 {
   "name": "yubin",
-  "version": "0.2.5",
+  "version": "0.3.0",
   "description": "Japanese postal code lookup, reverse lookup and address suggestions. Offline, sync API.",
   "main": "dist/index.cjs",
   "module": "dist/index.mjs",
