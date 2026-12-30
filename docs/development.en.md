@@ -6,6 +6,14 @@
 
 Run `pnpm size:browser` after `pnpm build`. The script measures browser bundles with all exports retained, minified by esbuild and compressed with gzip level 6 (1 KB = 1,000 B).
 
+### Comparing size and lookup time in CI
+
+After `pnpm build:data` and `pnpm build`, run `node scripts/benchmark/report.mjs` from the repository root. CI reuses the build and shows gzip bytes per entry point and lookup times in the Actions job summary. Positive deltas indicate larger bundles or slower lookups. Fluctuations alone do not fail CI.
+
+The [benchmark](../scripts/benchmark/postal-db.mjs) reports medians across five fresh Node.js processes per case. First lookup time includes the ESM import. Repeat time is the mean per call after warm-up. Standard and office postal codes run 10,000 times each. Suggestions for 晴海, reverse lookup for 中央区晴海 and office reverse lookup run 1,000 times each. These cases use 500 warm-up calls. The first 20 results for 大 (suggestWide) and reverse lookup for 本町 (reverseWide) use 50 warm-up calls and 100 measured calls.
+
+Check Node.js, OS, CPU and the data identifiers (the first 12 SHA-256 digits of the two Japan Post files and the town snapshot). Results across environments or datasets are indicative only. To update the reference, repeat the measurement in a consistent environment, then copy the JSON at the end of the chosen CI comparison step into [baseline.json](../scripts/benchmark/baseline.json). To use a local baseline, run `node scripts/benchmark/report.mjs --update`. Review the changes and the reason for the update in a PR.
+
 ## Dictionary structure and updates
 
 The build compresses the data with DEFLATE and packages the dictionaries in `dist/data/`. ESM and CommonJS share the same files.

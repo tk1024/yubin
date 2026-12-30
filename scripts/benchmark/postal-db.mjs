@@ -20,6 +20,18 @@ const cases = {
     query: (api) => api.suggest("晴海"),
     check: (x) => x.items.some((item) => item.address === "東京都中央区晴海"),
   },
+  suggestWide: {
+    entry: "suggest",
+    query: (api) => api.suggest("大", { limit: 20 }),
+    check: (x) => x.items.length === 20 && x.hasMore,
+    repeat: 100,
+  },
+  reverseWide: {
+    entry: "reverse",
+    query: (api) => api.resolvePostalCode("本町"),
+    check: (x) => x.candidates.length > 1,
+    repeat: 100,
+  },
   reverse: {
     entry: "reverse",
     query: (api) => api.getPostalCode("中央区晴海"),
@@ -41,7 +53,10 @@ function retainedBytes() {
   return heapUsed + arrayBuffers;
 }
 
-async function measure(dir, { entry, query, check }) {
+async function measure(
+  dir,
+  { entry, query, check, repeat = entry === "index" ? 10000 : 1000 },
+) {
   const url = pathToFileURL(resolve(dir, `${entry}.mjs`)).href;
   const before = retainedBytes();
   const start = performance.now();
@@ -50,8 +65,7 @@ async function measure(dir, { entry, query, check }) {
   const coldMs = performance.now() - start;
   const retained = retainedBytes() - before;
   assert.ok(check(first));
-  for (let i = 0; i < 500; i++) query(api);
-  const repeat = entry === "index" ? 10000 : 1000;
+  for (let i = 0; i < Math.min(500, repeat / 2); i++) query(api);
   let last;
   const warm = performance.now();
   for (let i = 0; i < repeat; i++) last = query(api);
