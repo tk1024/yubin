@@ -1,79 +1,73 @@
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { dirname, join } from "node:path";
 import { transformSync } from "esbuild";
-import ts from "typescript";
+import type { SourceFile } from "typescript/ast";
+import { API, formatDiagnostics, type Program } from "typescript/sync";
 
-const config = ts.getParsedCommandLineOfConfigFile(
-  "tsconfig.json",
-  { emitDeclarationOnly: true, declarationMap: false, noEmitOnError: true },
-  {
-    ...ts.sys,
-    onUnRecoverableConfigFileDiagnostic(d) {
-      throw new Error(ts.flattenDiagnosticMessageText(d.messageText, "\n"));
-    },
-  },
-);
-if (!config) throw new Error("Missing tsconfig");
-const entries = ["index", "lite", "normalize", "suggest", "reverse"].map(
-  (name) => `src/${name}.ts`,
-);
-const program = ts.createProgram({
-  rootNames: entries,
-  options: config.options,
-  configFileParsingDiagnostics: config.errors,
-});
 const dictionaries = new Set<string>();
 
-// 相対参照は JS と型宣言で同じ拡張子に揃え、辞書は package.json の imports に委ねる。
-// TypeScript が検出した参照だけを末尾から置換して元の位置を保つ。
-function resolveImports(text: string, ext: string, dir: string) {
-  const refs = ts.preProcessFile(text).importedFiles;
-  for (const { fileName, pos, end } of refs.reverse()) {
-    if (!fileName.startsWith(".")) continue;
-    const dict = fileName.match(/__generated__\/(\w+)\.cjs$/)?.[1];
+// JS と型宣言の両方で、相対参照と共有辞書の参照だけを書き換える。
+function resolveImports(file: SourceFile, ext: string, program: Program) {
+  let text = file.text;
+  for (const ref of [...file.imports].reverse()) {
+    const name = ref.getText(file).slice(1, -1);
+    if (!name.startsWith(".")) continue;
+    const dict = name.match(/__generated__\/(\w+)\.cjs$/)?.[1];
     if (dict) dictionaries.add(dict);
-    else if (!program.getSourceFile(join(dir, `${fileName}.ts`)))
+    else if (!program.getSourceFile(join(dirname(file.fileName), `${name}.ts`)))
       throw new Error(
-        `Expected an extensionless TypeScript import in ${dir}: ${fileName}`,
+        `Expected an extensionless TypeScript import in ${file.fileName}: ${name}`,
       );
-    const path = dict ? `#dict/${dict}` : `${fileName}.${ext}`;
-    text = text.slice(0, pos + 1) + path + text.slice(end + 1);
+    const path = dict ? `#dict/${dict}` : `${name}.${ext}`;
+    text =
+      text.slice(0, ref.getStart(file) + 1) +
+      path +
+      text.slice(ref.getEnd() - 1);
   }
   return text;
 }
 
+using api = new API();
+const config = api.parseConfigFile("tsconfig.build.json");
+if (config.errors.length)
+  throw new Error(formatDiagnostics(config.errors, api));
+const program = api.createProgram(config.fileNames, config.options);
+const result = program.emitToString();
+if (result.emitSkipped)
+  throw new Error(formatDiagnostics(result.diagnostics, api));
+
 rmSync("dist", { recursive: true, force: true });
 mkdirSync("dist/data", { recursive: true });
 
-// 公開 API から参照するファイルだけを個別に出力し、通常版と軽量版でキャッシュを共有する。
-const result = program.emit(undefined, (path, types, _bom, _error, sources) => {
-  const source = sources?.[0];
-  const name = relative("src", path).replace(/\.d\.ts$/, "");
-  if (!source || name.startsWith("..") || !path.endsWith(".d.ts"))
+// 入口間で辞書のキャッシュを共有するため、モジュール単位で出力する。
+for (const [path, output] of result.outputFiles) {
+  const source =
+    output.sourceFileName && program.getSourceFile(output.sourceFileName);
+  if (!source || !path.endsWith(".d.ts"))
     throw new Error(`Unexpected declaration: ${path}`);
-  const dir = dirname(source.fileName);
-  const target = `dist/${name}`;
-  mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(`${target}.d.ts`, types);
+  const target = path.slice(0, -".d.ts".length);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, output.text);
+  // 型宣言の相対参照も src 側のモジュールに照らして検査する。
+  using declaration = api.createSourceFile(
+    source.fileName.replace(/\.ts$/, ".d.ts"),
+    output.text,
+  );
   for (const ext of ["mjs", "cjs"]) {
-    const { code } = transformSync(resolveImports(source.text, ext, dir), {
+    const { code } = transformSync(resolveImports(source, ext, program), {
       sourcefile: source.fileName,
       loader: "ts",
       format: ext === "cjs" ? "cjs" : "esm",
       target: "es2020",
     });
     if (code.trim()) writeFileSync(`${target}.${ext}`, code);
-    writeFileSync(`${target}.d.${ext[0]}ts`, resolveImports(types, ext, dir));
+    writeFileSync(
+      `${target}.d.${ext[0]}ts`,
+      resolveImports(declaration.sourceFile, ext, program),
+    );
   }
-});
-if (result.emitSkipped)
-  throw new Error(
-    ts.formatDiagnostics(result.diagnostics, {
-      ...ts.sys,
-      getCanonicalFileName: (path) => path,
-      getNewLine: () => "\n",
-    }),
-  );
+}
+
 for (const dict of dictionaries) {
   for (const ext of ["bin", "cjs", "mjs"]) {
     const file = `${dict}.${ext}`;
