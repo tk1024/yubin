@@ -1,0 +1,8 @@
+{
+  "entry": [
+    "playground/main.tsx",
+    "playground/docs/docs.ts",
+    "playground/vite.config.mjs",
+    "scripts/benchmark/postal-db.mjs"
+  ]
+}

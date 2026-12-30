@@ -2,6 +2,29 @@
 
 [README](../README.en.md) · [日本語](./development.md)
 
+## Run the CI checks locally
+
+Use the Node.js version in `.nvmrc` and the pnpm version in the `packageManager` field of `package.json`. The example uses nvm and Corepack. Install [actionlint 1.7.12](https://github.com/rhysd/actionlint/releases/tag/v1.7.12) first.
+
+```sh
+nvm install
+corepack enable pnpm
+pnpm install --frozen-lockfile
+actionlint
+pnpm lint
+pnpm download:data
+pnpm build:data
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm exec knip
+pnpm build:playground
+pnpm exec playwright install --only-shell chromium
+node --test --test-timeout=15000 scripts/test-playground.mjs
+```
+
+Run Knip after the build so it can resolve the packaged dictionaries. It reads public entry points from `build.config.ts`. The Playground entry points and the standalone benchmark are listed in `knip.json`.
+
 ## Measuring bundle size
 
 Run `pnpm size:browser` after `pnpm build`. The script measures browser bundles with all exports retained, minified by esbuild and compressed with gzip level 6 (1 KB = 1,000 B).
