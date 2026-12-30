@@ -1,9 +1,9 @@
 import { load } from "./__generated__/reverse.cjs";
-import { matchesNumber, type PostalRule as Rule } from "./address/condition";
-import { floorCondition } from "./address/floor";
+import type { PostalRule as Rule } from "./address/condition";
 import { nationalIndex } from "./address/national";
 import { type OfficeCandidate, officeCandidates } from "./address/office";
 import { parseAddress } from "./address/parse";
+import { resolveTowns } from "./address/resolve-towns";
 import { decodeRules } from "./address/rules";
 import { createAddressSearch } from "./address/search";
 import { chunkReader } from "./dictionary";
@@ -61,34 +61,6 @@ function findRules(prefecture: string, address: string) {
   return block.get(normalizeAddressInput(address));
 }
 
-// 「その他」は明示条件をすべて判定して、どれにも該当しない場合だけ選ぶ。
-function select(rules: Rule[], number: string) {
-  // 無条件の行があり、どの条件でも同じ番号なら追加情報は不要。
-  if (
-    rules.some(([, condition]) => !condition) &&
-    rules.every(([code]) => code === rules[0][0])
-  )
-    return rules;
-  const matches: Rule[] = [],
-    fallback: Rule[] = [];
-  for (const rule of rules) {
-    const [, condition, matched] = rule;
-    if (condition === "その他") {
-      fallback.push(rule);
-      continue;
-    }
-    if (matched || !condition || condition === "次のビルを除く") {
-      matches.push(rule);
-      continue;
-    }
-    const hit = matchesNumber(condition, number);
-    if (hit === undefined) return;
-    if (hit) matches.push(rule);
-  }
-  if (matches.length) return matches;
-  if (fallback.length < rules.length && fallback.length) return fallback;
-}
-
 function resolveOffice(
   text: string,
   companyName?: string,
@@ -123,6 +95,13 @@ function resolveOffice(
   return { status: "unique", postalCode: codes[0], candidates, codes };
 }
 
+// 事業所の登録住所との照合には適用せず、標準番号の逆引きだけで補正する。
+function normalizeCityName(text: string) {
+  return text
+    .replace(/^(兵庫県)?宝塚市/, "$1宝塚市")
+    .replace(/^(宮城県)?塩釜市/, "$1塩竈市");
+}
+
 /** 住所と宛先が一致する事業所、または町域と条件に対応する標準郵便番号を調べる。 */
 export function resolvePostalCode(
   input: string,
@@ -131,58 +110,19 @@ export function resolvePostalCode(
   const raw = input.trim();
   const office = resolveOffice(raw, options.companyName);
   if (office) return office;
-  const text = raw
-    .replace(/^(兵庫県)?宝塚市/, "$1宝塚市")
-    .replace(/^(宮城県)?塩釜市/, "$1塩竈市");
-  const parsed = parseAddress(text, supplementIndex());
-  const candidates: PostalCandidate[] = [];
-  const towns = parsed.candidates.filter((c) => c.level === "town");
-  if (!towns.length)
-    return { status: "notFound", postalCode: null, codes: [], candidates };
-  let missing = towns.length !== parsed.candidates.length;
-  let uncertain = false;
-  const floor =
-    parsed.rest && !parsed.number
-      ? floorCondition(parsed.rest.normalized)
-      : undefined;
-  for (const { prefecture, address } of towns) {
-    const rules = findRules(prefecture, address);
-    if (!rules) {
-      missing = true;
-      continue;
-    }
-    const selected = floor
-      ? rules.filter(
-          ([, condition]) => normalizeAddressInput(condition) === floor,
-        )
-      : select(rules, parsed.number?.normalized ?? "");
-    if (!selected?.length) uncertain = true;
-    for (const [postalCode, condition] of selected ?? rules)
-      candidates.push({ source: "ken_all", address, postalCode, condition });
-  }
-  const codes = [...new Set(candidates.map((c) => c.postalCode))];
-  const result = { postalCode: null, codes, candidates };
-  if (parsed.rest && !floor)
-    return { ...result, status: "unresolved", reason: "unparsed" };
-  if (missing) return { ...result, status: "unresolved", reason: "unmatched" };
-  const gridWithoutUnit =
-    parsed.number &&
-    /^\d+$/.test(parsed.number.normalized) &&
-    codes.length > 1 &&
-    candidates.every(
-      (c) => c.address.startsWith("北海道") && /[条線]$/.test(c.condition),
-    );
-  if (uncertain && (floor || (parsed.number && !gridWithoutUnit)))
-    return { ...result, status: "unresolved", reason: "condition" };
-  if (codes.length > 1)
-    return {
-      ...result,
-      status: "ambiguous",
-      reason: towns.length > 1 ? "address" : "condition",
-    };
-  if (uncertain || codes.length !== 1)
-    return { ...result, status: "unresolved", reason: "condition" };
-  return { ...result, status: "unique", postalCode: codes[0] };
+  const parsed = parseAddress(normalizeCityName(raw), supplementIndex());
+  const towns = parsed.candidates
+    .filter((c) => c.level === "town")
+    .map(({ prefecture, address }) => ({
+      address,
+      rules: findRules(prefecture, address),
+    }));
+  return resolveTowns({
+    towns,
+    hasNonTown: towns.length !== parsed.candidates.length,
+    number: parsed.number?.normalized,
+    rest: parsed.rest?.normalized,
+  });
 }
 
 /** 郵便番号を一意に確定できた場合のみ7桁の文字列を返す。 */
