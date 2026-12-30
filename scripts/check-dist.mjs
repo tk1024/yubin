@@ -1,9 +1,14 @@
 // ソーステストでは通らない配布後の imports と辞書の参照を両形式で確認する。
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { mock } from "node:test";
+import { buildSync } from "esbuild";
 
 const require = createRequire(import.meta.url);
+// Node では両形式が同じ辞書ローダーを使う。形式ごとに住所辞書の初期化を数える。
+const loadChunks = mock.method(require("#dict/chunks"), "load");
 for (const load of [require, (path) => import(path)]) {
+  loadChunks.mock.resetCalls();
   const { getAddress } = await load("yubin");
   const { getAddress: getLiteAddress } = await load("yubin/lite");
   const { suggest } = await load("yubin/suggest");
@@ -15,10 +20,16 @@ for (const load of [require, (path) => import(path)]) {
   assert.equal(cityKana, "シブヤク");
   assert.equal(townKana, "ジングウマエ");
   assert.deepEqual(getLiteAddress("〒１５０-０００１"), standard);
+  const liteOffice = getLiteAddress("060-8611");
   const { companyNameKana, ...office } = getAddress("0608611");
   assert.equal(office.companyName, "札幌市役所");
   assert.ok(companyNameKana);
-  assert.deepEqual(getLiteAddress("060-8611"), office);
+  assert.deepEqual(liteOffice, office);
+  assert.equal(
+    loadChunks.mock.callCount(),
+    1,
+    "通常版と軽量版で住所辞書を共有する",
+  );
   assert.equal(getLiteAddress("0000000"), null);
   assert.equal(suggest("中央区晴").items[0].address, "東京都中央区晴海");
   assert.equal(getPostalCode("中央区晴海"), "1040053");
@@ -28,3 +39,17 @@ for (const load of [require, (path) => import(path)]) {
     "0608611",
   );
 }
+loadChunks.mock.restore();
+
+// 軽量版単独のブラウザバンドルに読み仮名辞書を含めない。
+const { metafile } = buildSync({
+  entryPoints: ["yubin/lite"],
+  platform: "browser",
+  bundle: true,
+  write: false,
+  metafile: true,
+  logOverride: { "ignored-bare-import": "silent" },
+});
+const inputs = Object.keys(metafile.inputs);
+assert.ok(inputs.some((path) => path.includes("/chunks.bin")));
+assert.ok(!inputs.some((path) => path.includes("/kana.bin")));
