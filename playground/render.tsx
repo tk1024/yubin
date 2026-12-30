@@ -214,10 +214,11 @@ function Reverse({
           : "複数の郵便番号が該当します。候補を選ぶと住所を確認できます。"}
       </p>
       <div className="choices">
-        {result.candidates.map((c) => (
+        {result.candidates.map((c, index) => (
           <button
             type="button"
-            key={JSON.stringify(c)}
+            // biome-ignore lint/suspicious/noArrayIndexKey: 同一内容の候補もあり、検索ごとに一覧全体を置き換える。
+            key={index}
             className="choice"
             disabled={disabled}
             onClick={() => select("postal", postal(c.postalCode))}
