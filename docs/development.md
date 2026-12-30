@@ -6,6 +6,14 @@
 
 `pnpm build` の後に `pnpm size:browser` を実行します。全公開 API を含むブラウザ向けコードを esbuild で最小化し、gzip レベル6で圧縮したサイズも測定します（1 KB = 1,000 B）。
 
+### CI での容量と検索時間の比較
+
+`pnpm build:data` と `pnpm build` の後、リポジトリのルートで `node scripts/benchmark/report.mjs` を実行します。CI では同じビルドを使い、各エントリの gzip サイズと検索時間の基準値との差を Actions のジョブサマリーに表示します。正の差はサイズの増加または検索の低速化を表します。計測値の変動だけでは CI は失敗しません。
+
+[計測スクリプト](../scripts/benchmark/postal-db.mjs) は入力ごとに新しい Node.js プロセスを5回起動し、中央値を採用します。初回は ESM の読み込み開始から検索結果の取得まで、反復はウォームアップ後の1回当たりの平均です。順引きは通常番号と事業所番号を各1万回、サジェストは「晴海」、逆引きは「中央区晴海」と事業所指定を各1,000回測ります。これらは事前に500回ずつ実行します。「大」の先頭20件（suggestWide）と「本町」の逆引き（reverseWide）は50回の後に100回測ります。
+
+比較前に Node.js、OS、CPU とデータの識別子（日本郵便の2ファイルと町字スナップショットの SHA-256 の先頭12桁）を照合します。環境や辞書が違う場合は参考値です。基準を更新するときは同じ環境で複数回確認し、採用した CI 実行の比較ステップ末尾の JSON を [baseline.json](../scripts/benchmark/baseline.json) に保存します。ローカル環境の値を採用する場合は `node scripts/benchmark/report.mjs --update` で更新できます。差分と更新理由を PR で確認してください。
+
 ## 辞書の構成と更新
 
 データはビルド時に deflate 圧縮し、ESM と CommonJS で共有する辞書として `dist/data/` に同梱します。

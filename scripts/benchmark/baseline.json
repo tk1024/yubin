@@ -1,0 +1,42 @@
+{
+  "environment": "v24.10.0 / darwin / Apple M1 Max",
+  "data": "360ed83b5599 5141ee4de454 c2222ded0c13",
+  "gzip": {
+    "yubin": 1650180,
+    "yubin/lite": 1086578,
+    "yubin/normalize": 362,
+    "yubin/suggest": 721062,
+    "yubin/reverse": 1690060,
+    "all": 2853268
+  },
+  "searches": {
+    "forward": {
+      "coldMs": 25.73,
+      "warmUs": 0.286
+    },
+    "forwardOffice": {
+      "coldMs": 26.88,
+      "warmUs": 0.27
+    },
+    "suggest": {
+      "coldMs": 82.94,
+      "warmUs": 9.88
+    },
+    "suggestWide": {
+      "coldMs": 90.41,
+      "warmUs": 2980.228
+    },
+    "reverse": {
+      "coldMs": 137.93,
+      "warmUs": 73.398
+    },
+    "reverseWide": {
+      "coldMs": 348.13,
+      "warmUs": 345.011
+    },
+    "reverseOffice": {
+      "coldMs": 21.69,
+      "warmUs": 1.767
+    }
+  }
+}

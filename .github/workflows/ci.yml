@@ -73,6 +73,9 @@ jobs:
           pnpm exec playwright install --only-shell chromium
           node --test --test-timeout=15000 scripts/test-playground.mjs
 
+      - name: Compare browser bundle sizes and search performance
+        run: node scripts/benchmark/report.mjs
+
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:
