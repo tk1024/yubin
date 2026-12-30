@@ -46,10 +46,13 @@ export function snippet(search: Search) {
   return `import { ${search.name} } from "${search.path}";\n\nconst result = ${search.name}(${args});`;
 }
 
-function measure<T>(lookup: () => T) {
-  const start = performance.now();
-  const value = lookup();
-  return { value, ms: performance.now() - start };
+function timed<S extends Search, T>(search: S, lookup: () => T) {
+  return () => {
+    const start = performance.now();
+    const value = lookup();
+    const ms = performance.now() - start;
+    return { ...search, value, ms };
+  };
 }
 
 // 辞書のロード後、入力が変わっていないときだけ検索と計測を実行する。
@@ -57,21 +60,15 @@ export async function loadLookup(search: Search) {
   switch (search.mode) {
     case "postal": {
       const lookup = search.path === "yubin/lite" ? getLiteAddress : getAddress;
-      return () => ({ ...search, ...measure(() => lookup(search.input)) });
+      return timed(search, () => lookup(search.input));
     }
     case "reverse": {
-      const api = await import("yubin/reverse");
-      return () => ({
-        ...search,
-        ...measure(() => api[search.name](search.input)),
-      });
+      const { resolvePostalCode } = await import("yubin/reverse");
+      return timed(search, () => resolvePostalCode(search.input));
     }
     case "suggest": {
-      const api = await import("yubin/suggest");
-      return () => ({
-        ...search,
-        ...measure(() => api[search.name](search.input, search.page)),
-      });
+      const { suggest } = await import("yubin/suggest");
+      return timed(search, () => suggest(search.input, search.page));
     }
   }
 }

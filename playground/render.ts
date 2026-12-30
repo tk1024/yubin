@@ -191,8 +191,7 @@ function suggestions(
 
 export function disableResultActions() {
   // 再検索を待つ間やIME変換中は、前の結果を表示したままボタン操作だけを止める。
-  for (const button of output.querySelectorAll("button"))
-    button.disabled = true;
+  for (const b of output.querySelectorAll("button")) b.disabled = true;
 }
 
 export function beginSearch(code: string) {
