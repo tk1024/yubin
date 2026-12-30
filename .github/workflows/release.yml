@@ -70,12 +70,29 @@ jobs:
             git push origin HEAD:main
           fi
 
+      - name: Pack and verify the release archive
+        if: steps.plan.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          # Tarball publication does not infer gitHead from the checkout.
+          # The daily data commit above can differ from GITHUB_SHA.
+          # This package.json edit stays on the runner and is never committed.
+          head=$(git rev-parse HEAD)
+          npm pkg set gitHead="$head"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+          archive="$RUNNER_TEMP/yubin-$VERSION.tgz"
+          test "$(tar -xOf "$archive" package/package.json | jq -r .gitHead)" = "$head"
+          pnpm check:package "$archive"
+
       - name: Publish to npm
         id: publish
         if: steps.plan.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
         run: |
           npm config delete '//registry.npmjs.org/:_authToken' 2>/dev/null || true
-          npm publish --provenance --access public
+          npm publish "$RUNNER_TEMP/yubin-$VERSION.tgz" --provenance --access public
 
       - name: Wait for the accepted npm version to become available
         id: availability
