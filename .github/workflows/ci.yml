@@ -77,3 +77,6 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Build Playground
+        run: pnpm build:playground
