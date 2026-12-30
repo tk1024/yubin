@@ -28,7 +28,7 @@ Knip は配布用の辞書への参照も調べるため、ビルドを含む `p
 
 ## ライブラリのビルド
 
-`pnpm build` は `build.config.ts` で TypeScript の型宣言を生成し、esbuild で各モジュールを ESM と CommonJS に変換します。モジュールをファイルごとに出力すると、通常版と軽量版で住所辞書のキャッシュを共有できます。
+`pnpm build` は `tsconfig.build.json` の5つの公開入口から参照されるファイルを対象にします。`build.config.ts` は TypeScript 7.1 の同期 API（`typescript/sync`）で型宣言を生成し、esbuild で各モジュールを ESM と CommonJS に変換します。モジュールをファイルごとに出力すると、通常版と軽量版で住所辞書のキャッシュを共有できます。
 
 `src/` 内の TypeScript ファイルは拡張子なしの相対パスで参照してください。ビルド時に JS と型宣言の参照先を形式ごとに書き換えます。`__generated__/*.cjs` は `#dict/*` に変換し、両形式で同じ辞書を使います。
 
