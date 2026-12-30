@@ -3,13 +3,12 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
-  renameSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { type Manifest, parseManifest } from "./release-plan";
+import { withStaging } from "./stage-files";
 
 const dictionaries = ["chunks", "kana", "offices", "address", "reverse"];
 
@@ -26,14 +25,7 @@ export async function stageDictionaries(
 
   // 同時実行や強制終了後に、別の生成物や復旧用の退避先を上書きしない。
   const recovery = `Check for another build before touching ${stage}. See docs/development.en.md or docs/development.md for recovery steps.`;
-  try {
-    mkdirSync(stage);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-    throw new Error(`Dictionary staging directory already exists. ${recovery}`);
-  }
-  let keepBackup = false;
-  try {
+  return withStaging(stage, recovery, async (move) => {
     mkdirSync(next);
     const data = parseManifest(await generate(next));
     for (const name of dictionaries) {
@@ -56,29 +48,9 @@ export async function stageDictionaries(
       }
     }
 
-    const undo: [string, string][] = [];
-    function move(from: string, to: string) {
-      renameSync(from, to);
-      undo.push([to, from]);
-    }
-    try {
-      if (existsSync(output)) move(output, join(stage, "previous"));
-      if (existsSync(manifest)) move(manifest, join(stage, "previous.json"));
-      move(metadata, manifest);
-      move(next, output);
-    } catch (error) {
-      try {
-        for (const [from, to] of undo.reverse()) renameSync(from, to);
-      } catch (rollbackError) {
-        keepBackup = true;
-        throw Object.assign(
-          new Error(`Dictionary update and rollback failed. ${recovery}`),
-          { errors: [error, rollbackError] },
-        );
-      }
-      throw error;
-    }
-  } finally {
-    if (!keepBackup) rmSync(stage, { recursive: true, force: true });
-  }
+    if (existsSync(output)) move(output, join(stage, "previous"));
+    if (existsSync(manifest)) move(manifest, join(stage, "previous.json"));
+    move(metadata, manifest);
+    move(next, output);
+  });
 }

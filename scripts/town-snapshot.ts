@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -7,6 +7,7 @@ import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 import { readTowns } from "./address-data";
 import { downloadAbr, townUrl } from "./download-abr";
 import { regionalDetails, type Town } from "./regional";
+import { stageFiles } from "./stage-files";
 
 const root = join(__dirname, "../snapshots");
 const file = "towns.jsonl.br";
@@ -63,6 +64,17 @@ export async function* readTownSnapshot(dir = root) {
   }
 }
 
+export function writeTownSnapshot(
+  dir: string,
+  bytes: Uint8Array,
+  meta: string,
+) {
+  return stageFiles(dir, "towns", [file, manifest], async (stage) => {
+    await writeFile(join(stage, file), bytes);
+    await writeFile(join(stage, manifest), meta);
+  });
+}
+
 async function update() {
   const temp = await mkdtemp(join(tmpdir(), "yubin-towns-"));
   try {
@@ -70,9 +82,7 @@ async function update() {
     if (!source.lastModified) throw new Error("Missing town Last-Modified");
     const { bytes, records, sha256 } = await packTowns(readTowns(temp));
     const meta = `${JSON.stringify({ ...source, records, sha256 }, null, 2)}\n`;
-    await mkdir(root, { recursive: true });
-    await writeFile(join(root, file), bytes);
-    await writeFile(join(root, manifest), meta);
+    await writeTownSnapshot(root, bytes, meta);
     console.log(meta);
   } finally {
     await rm(temp, { recursive: true, force: true });

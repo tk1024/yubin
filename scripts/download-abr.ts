@@ -1,10 +1,11 @@
 import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { unzipSync } from "fflate";
 import { linkRows, mapping, master, minimumRows, townRows } from "./abr-rows";
+import { stageFiles } from "./stage-files";
 
 export const townUrl =
   "https://data.address-br.digital.go.jp/mt_town/mt_town_all.csv.zip";
@@ -28,9 +29,8 @@ export async function downloadAbr(
   townOnly = false,
 ) {
   const selected = townOnly ? sources.slice(0, 1) : sources;
-  await mkdir(dir, { recursive: true });
-  const stage = await mkdtemp(join(dir, ".abr-"));
-  try {
+  const files = selected.map((source) => source.file);
+  return stageFiles(dir, "abr", files, async (stage) => {
     let town = null;
     for (const { url, file, read } of selected) {
       const response = await fetchZip(url, {
@@ -66,13 +66,8 @@ export async function downloadAbr(
       console.log(`${file}: ${rows} rows`);
     }
     if (!town) throw new Error("missing town source");
-    for (const { file } of selected) {
-      await rename(join(stage, file), join(dir, file));
-    }
     return town;
-  } finally {
-    await rm(stage, { recursive: true, force: true });
-  }
+  });
 }
 
 if (

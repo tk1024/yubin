@@ -173,3 +173,10 @@ Install Chromium once with `pnpm exec playwright install --only-shell chromium`,
 `pnpm build:playground` generates the static site in `playground/dist/`. In CI (`.github/workflows/ci.yml`), the `test` job generates the dictionaries once and uses them for type checking, tests, and the library and site builds.
 
 With GitHub Actions configured as the Pages source, a push to `main` deploys the site built in that run only after both `lint` and `test` pass. To redeploy manually, open **CI** in GitHub Actions, choose **Run workflow**, and select `main`. Pull requests never deploy.
+
+### Recovering an interrupted data update
+
+Japan Post downloads use `raw/.postal-update/`, Address Base Registry downloads use `raw/.abr-update/`, and town snapshots use `snapshots/.towns-update/`.
+Confirm that no update is running, then rename the staging directory to preserve it. Files ending in `.previous` are backups. Some original files may still be in the parent directory. Restore the entire previous set or regenerate the full set from the same inputs before building the dictionaries. Avoid mixing versions.
+
+If any backup is missing, download or regenerate the entire set instead of restoring individual files.
