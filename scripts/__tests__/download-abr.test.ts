@@ -47,7 +47,11 @@ it.each([
     () => archive(master, `${header}\n${town.replace("0001001", "1")}`),
     /invalid code/i,
   ],
-  ["unclosed quote", () => archive(master, `${header}\n"1`), /unclosed/i],
+  [
+    "unclosed quote",
+    () => archive(master, `${header}\n"1`),
+    /mt_town_all\.csv:2: Unclosed CSV field/,
+  ],
 ] as const)("rejects %s", async (_, response, error) => {
   const dir = await testDir();
   await expect(downloadAbr(dir, async () => response())).rejects.toThrow(error);

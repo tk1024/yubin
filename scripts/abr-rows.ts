@@ -23,7 +23,8 @@ async function* abrRows<K extends string>(
   try {
     for await (const line of lines) {
       lineNo++;
-      const fields = parseCsvLine(line);
+      const location = `${file}:${lineNo}`;
+      const fields = parseCsvLine(line, location);
       if (lineNo === 1) {
         fields[0] = fields[0].replace(/^\uFEFF/, "");
         width = fields.length;
@@ -32,7 +33,6 @@ async function* abrRows<K extends string>(
           throw new Error(`${file}: invalid header`);
         continue;
       }
-      const location = `${file}:${lineNo}`;
       if (fields.length !== width)
         throw new Error(`${location}: invalid column count`);
       const row = {} as Record<K, string>;

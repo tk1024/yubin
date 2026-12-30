@@ -43,7 +43,7 @@ it.each([
   [town.replace("01101", "123"), /invalid postal record/],
   [town.replace("0600000", "123"), /invalid postal record/],
   [town.slice(0, -2), /invalid postal record/],
-  [`${town}"`, /unclosed/i],
+  [`${town}\r\n${town}"`, /utf_ken_all\.csv:2: Unclosed CSV field/],
   [town, /few rows/],
 ] as const)("標準番号の不正なデータを拒否する: %s", async (row, error) => {
   const dir = await testDir();
