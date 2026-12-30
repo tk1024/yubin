@@ -142,16 +142,18 @@ export function decodeAddressIndex(bytes: Uint8Array) {
     return /[0-9０-９]/.test(key) ? normalizeAddressInput(key) : key.trim();
   }
   const size = postings[0] - 1;
-  const search = ranges((q, upper) => {
-    let lo = 0,
-      hi = size;
+  const search = ranges((q, upper, lo, hi: number = size) => {
+    let first: string | undefined;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
       const key = keyAt(mid);
       if (key < q || (upper && key.startsWith(q))) lo = mid + 1;
-      else hi = mid;
+      else {
+        hi = mid;
+        first = key;
+      }
     }
-    return [lo, lo === size ? undefined : keyAt(lo)];
+    return [lo, first];
   });
   const aliases = new Map<number, number>();
   if (duplicates) {
