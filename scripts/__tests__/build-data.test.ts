@@ -16,7 +16,7 @@ import { createOfficeTable } from "../../src/address/office-table";
 import { decodeRules } from "../../src/address/rules";
 import { createAddressSearch } from "../../src/address/search";
 import { chunkReader } from "../../src/dictionary";
-import { createPostalTable } from "../../src/parse-chunk";
+import { createPostalBlocks, createPostalTable } from "../../src/parse-chunk";
 import { buildData } from "../build-data";
 import { townUrl } from "../download-abr";
 import { stageDictionaries } from "../stage-dictionaries";
@@ -222,7 +222,7 @@ it("スナップショットと中間データから同じ5辞書と取得記録
   const chunks = (name: string) => chunkReader(() => read(name));
   const offices = createOfficeTable(chunks("offices"));
   const lookup = createPostalTable(
-    chunks("chunks"),
+    createPostalBlocks(chunks("chunks")),
     offices.lookup,
     chunks("kana"),
   );
