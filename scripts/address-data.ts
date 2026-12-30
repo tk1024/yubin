@@ -2,57 +2,14 @@ import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
-import { linkColumns, townColumns } from "./abr-columns";
-import { parseCsvLine, readJigyosyo, readKenAll } from "./postal-rows";
-
-const master = "mt_town_all.csv";
-const mapping = "abr_post_code.csv";
-
-// 全国CSVを一括展開せず、必要な列だけをヘッダ名で選ぶ。
-async function* abrRows<K extends string>(
-  dir: string,
-  file: string,
-  columns: readonly K[],
-) {
-  const stream = createReadStream(join(dir, file), { encoding: "utf8" });
-  const lines = createInterface({ input: stream, crlfDelay: Infinity });
-  let lineNo = 0;
-  let width = 0;
-  let indexes: number[] = [];
-  try {
-    for await (const line of lines) {
-      lineNo++;
-      const fields = parseCsvLine(line);
-      if (lineNo === 1) {
-        fields[0] = fields[0].replace(/^\uFEFF/, "");
-        width = fields.length;
-        indexes = columns.map((name) => fields.indexOf(name));
-        if (indexes.includes(-1) || new Set(fields).size !== width)
-          throw new Error(`${file}: invalid header`);
-        continue;
-      }
-      if (fields.length !== width)
-        throw new Error(`${file}:${lineNo}: invalid column count`);
-      const row = {} as Record<K, string>;
-      columns.forEach((name, i) => {
-        row[name] = fields[indexes[i]];
-      });
-      yield { row, location: `${file}:${lineNo}` };
-    }
-    if (lineNo < 2) throw new Error(`${file}: empty data`);
-  } finally {
-    stream.destroy();
-  }
-}
+import { linkRows, mapping, master, townRows } from "./abr-rows";
+import { readJigyosyo, readKenAll } from "./postal-rows";
 
 export async function* readTowns(dir: string) {
-  for await (const { row, location } of abrRows(dir, master, townColumns)) {
+  for await (const { row } of townRows(dir)) {
     if (row.ablt_date) continue;
-    if (!/^\d{6}$/.test(row.lg_code) || !/^\d{7}$/.test(row.machiaza_id))
-      throw new Error(`${location}: invalid code`);
     const street = row.koaza_aka_code === "2";
     yield {
       source: "town",
@@ -82,14 +39,8 @@ async function* records(dir: string) {
 
   // 町字IDは自治体内でのみ一意。変換表と町字マスターは更新日が異なる。
   const links = new Map<string, string[]>();
-  for await (const { row, location } of abrRows(dir, mapping, linkColumns)) {
+  for await (const { row, location } of linkRows(dir)) {
     if (row.dlt_date) continue;
-    if (
-      !/^\d{6}$/.test(row.lg_code) ||
-      !/^\d{7}$/.test(row.post_code) ||
-      (row.machiaza_id && !/^\d{7}$/.test(row.machiaza_id))
-    )
-      throw new Error(`${location}: invalid code`);
     if (
       !row.machiaza_id ||
       !standard.has(row.lg_code.slice(0, 5) + row.post_code)
