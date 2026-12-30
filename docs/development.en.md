@@ -180,3 +180,11 @@ Japan Post downloads use `raw/.postal-update/`, Address Base Registry downloads 
 Confirm that no update is running, then rename the staging directory to preserve it. Files ending in `.previous` are backups. Some original files may still be in the parent directory. Restore the entire previous set or regenerate the full set from the same inputs before building the dictionaries. Avoid mixing versions.
 
 If any backup is missing, download or regenerate the entire set instead of restoring individual files.
+
+## Checking dependency versions
+
+The CI `dependencies` job counts direct and transitive package versions in the pnpm lockfile, including platform-specific packages. An upgrade counts as one removal and one addition.
+
+Pull requests compare the base with the merge result. Pushes to main compare the previous and current revisions. Manual runs compare the same commit and skip publication time checks.
+
+Before installation, CI checks npm publication times for newly added versions. If a version is less than 72 hours old, rerun CI after the UTC timestamp shown in the log. A missing publication time also stops the check. Verify the registry response, package name and version.
