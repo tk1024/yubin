@@ -116,7 +116,13 @@ test("IME変換中は結果、コード、JSONのコピーをまとめて止め�
   await checkResult(page, '"yubin"', getAddress("150-0001"));
   const input = page.locator("#query");
   await input.dispatchEvent("compositionstart");
-  await input.dispatchEvent("input", { isComposing: true });
+  await page.clock.install();
+  await input.evaluate((el) =>
+    el.dispatchEvent(
+      new InputEvent("input", { bubbles: true, isComposing: true }),
+    ),
+  );
+  await page.clock.runFor(500);
   const buttons = page.locator("#output button, [data-copy]");
   assert.equal(await buttons.count(), 3);
   for (const button of await buttons.all())
