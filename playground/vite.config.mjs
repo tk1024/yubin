@@ -1,24 +1,37 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import { renderReference } from "./docs/reference.mjs";
+import { resolvePostalCode } from "yubin/reverse";
+import { renderHowItWorks, renderReference } from "./docs/reference.mjs";
+import { renderHeader } from "./header.mjs";
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
-const sources = ["", ".en"].map((suffix) => [
-  file(`../README${suffix}.md`),
-  file(`../docs/api${suffix}.md`),
-]);
-const watchedFiles = sources.flat();
+const inputs = new Map([[file("index.html"), { page: "playground" }]]);
+for (const en of [false, true]) {
+  const dir = en ? "en/" : "";
+  const suffix = en ? ".en.md" : ".md";
+  inputs.set(file(`docs/${dir}index.html`), {
+    page: "docs",
+    en,
+    sources: [file(`../README${suffix}`), file(`../docs/api${suffix}`)],
+  });
+  inputs.set(file(`how-it-works/${dir}index.html`), {
+    page: "how",
+    en,
+    sources: [file(`../docs/how-it-works${suffix}`)],
+  });
+}
+const watchedFiles = [...inputs.values()].flatMap(
+  ({ sources }) => sources ?? [],
+);
 
 export default defineConfig({
   build: {
-    rolldownOptions: {
-      input: ["index.html", "docs/index.html", "docs/en/index.html"].map(file),
-    },
+    rolldownOptions: { input: [...inputs.keys()] },
   },
   plugins: [
     {
-      name: "readme-docs",
+      name: "yubin-docs",
       configureServer(server) {
         server.watcher.add(watchedFiles);
         server.watcher.on("change", (path) => {
@@ -26,15 +39,28 @@ export default defineConfig({
             server.ws.send({ type: "full-reload" });
         });
       },
-      transformIndexHtml(html, { filename }) {
-        if (!html.includes("<!-- reference -->")) return;
-        const en = filename === file("docs/en/index.html");
-        const markdown = sources[Number(en)]
-          .map((path) => readFileSync(path, "utf8"))
-          .join("\n");
-        return html.replace("<!-- reference -->", () =>
-          renderReference(markdown, en ? "en" : "ja"),
-        );
+      transformIndexHtml: {
+        order: "pre",
+        handler(html, { filename }) {
+          const input = inputs.get(filename);
+          if (!input) return html;
+          const { page, en, sources } = input;
+          const shell = html.replace("<!-- header -->", () =>
+            renderHeader(page, en),
+          );
+          if (!sources) return shell;
+          const locale = en ? "en" : "ja";
+          const markdown = sources
+            .map((path) => readFileSync(path, "utf8"))
+            .join("\n");
+          return page === "docs"
+            ? shell.replace("<!-- reference -->", () =>
+                renderReference(markdown, locale),
+              )
+            : shell.replace("<!-- how-it-works -->", () =>
+                renderHowItWorks(markdown, locale, resolvePostalCode),
+              );
+        },
       },
     },
   ],

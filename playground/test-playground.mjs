@@ -286,3 +286,67 @@ test("辞書を読み込んでいる間に入力を始めると古い結果を�
   await finishReverse(page, route, true);
   assert.equal(await page.locator("#json").textContent(), "");
 });
+
+test("幅320pxでもヘッダーから日英の各ページに移動でき、現在地が分かる", async (t) => {
+  const page = await open(t);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const nav = page.locator("header nav");
+  const link = (name) => nav.getByRole("link", { name, exact: true });
+  for (const [label, path, current] of [
+    ["ドキュメント", "docs/", "ドキュメント"],
+    ["English", "docs/en/", "Documentation"],
+    ["How it works", "how-it-works/en/", "How it works"],
+    ["日本語", "how-it-works/", "検索の仕組み"],
+    ["Playground", "", "Playground"],
+  ]) {
+    await link(label).click();
+    assert.equal(new URL(page.url()).pathname, `/yubin/${path}`);
+    assert.equal(await link(current).getAttribute("aria-current"), "page");
+    assert.equal(await nav.locator('[aria-current="page"]').count(), 1);
+    assert.equal(
+      await link("GitHub").getAttribute("href"),
+      "https://github.com/tk1024/yubin",
+    );
+    assert.equal(
+      await nav.locator('a:not(:has(svg[aria-hidden="true"]))').count(),
+      0,
+    );
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      path,
+    );
+  }
+});
+
+for (const path of ["docs/", "how-it-works/"]) {
+  test(`${path} で言語を切り替えても目次で選んだ節を開く`, async (t) => {
+    const page = await open(t, path);
+    const section = page.locator("aside details a").last();
+    const hash = await section.getAttribute("href");
+    await section.click();
+    await page.locator(`#language[href$="${hash}"]`).click();
+    assert.equal(
+      page.url(),
+      `${server.resolvedUrls.local[0]}${path}en/${hash}`,
+    );
+    assert.equal(await page.locator("article section:target").count(), 1);
+  });
+}
+
+test("検索の仕組みで入力を切り替えると、逆引きと同じ候補に絞られる", async (t) => {
+  const page = await open(t, "how-it-works/");
+  for (const input of ["日本橋", "中央区日本橋", "東京都中央区日本橋"]) {
+    await page.getByRole("radio", { name: input, exact: true }).check();
+    const { candidates, status } = resolvePostalCode(input);
+    const matches = page.locator(".matches:visible");
+    assert.equal(await matches.locator(".row code").textContent(), status);
+    assert.deepEqual(
+      await matches.locator("li span, li code").allTextContents(),
+      candidates.flatMap(({ address, postalCode }) => [address, postalCode]),
+    );
+  }
+  await page.getByRole("link", { name: "resolvePostalCode" }).click();
+  assert.equal(page.url(), `${server.resolvedUrls.local[0]}docs/#resolve`);
+});
