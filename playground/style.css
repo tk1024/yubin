@@ -1,4 +1,5 @@
 :root {
+  scrollbar-gutter: stable;
   font-family:
     Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial,
     "Hiragino Sans", "Yu Gothic UI", sans-serif;
@@ -99,6 +100,9 @@ svg {
   margin: auto;
 }
 header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
   background: white;
   border-bottom: 1px solid var(--border);
 }
@@ -140,7 +144,7 @@ nav svg {
     gap: 0;
   }
   nav a {
-    width: clamp(39px, 10.5vw, 46px);
+    padding-inline: 12px;
     justify-content: center;
   }
   nav :where(a) span {
@@ -153,8 +157,6 @@ nav svg {
 }
 @media (min-width: 375px) and (max-width: 800px) {
   nav .playground-link {
-    width: auto;
-    padding: 0 8px;
     font-size: 13px;
   }
   nav .playground-link span {
