@@ -119,13 +119,50 @@ footer {
   letter-spacing: -1px;
 }
 nav {
-  gap: 30px;
+  gap: clamp(16px, 2.2vw, 30px);
   font-size: 14px;
   color: #38475c;
   font-weight: 600;
 }
+nav a {
+  min-height: 44px;
+  white-space: nowrap;
+}
+nav a[aria-current="page"] {
+  color: var(--red);
+}
 nav svg {
-  font-size: 17px;
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 800px) {
+  nav {
+    gap: 0;
+  }
+  nav a {
+    width: clamp(39px, 10.5vw, 46px);
+    justify-content: center;
+  }
+  nav :where(a) span {
+    display: none;
+  }
+  nav a[aria-current="page"] {
+    background: #fff1f1;
+    border-radius: 10px;
+  }
+}
+@media (min-width: 375px) and (max-width: 800px) {
+  nav .playground-link {
+    width: auto;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  nav .playground-link span {
+    display: inline;
+  }
+  nav .playground-link svg {
+    display: none;
+  }
 }
 .hero {
   display: flex;
@@ -653,9 +690,6 @@ dialog a {
   .top {
     height: 60px;
   }
-  nav {
-    gap: 17px;
-  }
   .lookup {
     min-height: 0;
   }
@@ -681,16 +715,6 @@ dialog a {
   .brand img {
     width: 29px;
     height: 29px;
-  }
-  nav {
-    font-size: 13px;
-    gap: 14px;
-  }
-  nav a {
-    gap: 5px;
-  }
-  nav svg {
-    font-size: 14px;
   }
   .hero {
     height: 136px;
