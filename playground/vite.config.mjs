@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
-import { resolvePostalCode } from "yubin/reverse";
-import { renderHowItWorks, renderReference } from "./docs/reference.mjs";
+import { renderReference } from "./docs/reference.mjs";
 import { renderHeader } from "./header.mjs";
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
@@ -14,11 +13,6 @@ for (const en of [false, true]) {
     page: "docs",
     en,
     sources: [file(`../README${suffix}`), file(`../docs/api${suffix}`)],
-  });
-  inputs.set(file(`how-it-works/${dir}index.html`), {
-    page: "how",
-    en,
-    sources: [file(`../docs/how-it-works${suffix}`)],
   });
 }
 const watchedFiles = [...inputs.values()].flatMap(
@@ -53,13 +47,9 @@ export default defineConfig({
           const markdown = sources
             .map((path) => readFileSync(path, "utf8"))
             .join("\n");
-          return page === "docs"
-            ? shell.replace("<!-- reference -->", () =>
-                renderReference(markdown, locale),
-              )
-            : shell.replace("<!-- how-it-works -->", () =>
-                renderHowItWorks(markdown, locale, resolvePostalCode),
-              );
+          return shell.replace("<!-- reference -->", () =>
+            renderReference(markdown, locale),
+          );
         },
       },
     },

@@ -2,7 +2,6 @@
 const icons = {
   playground: '<path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/>',
   docs: '<path d="M12 5Q7 2 2 4v15q5-2 10 1 5-3 10-1V4Q17 2 12 5v15"/>',
-  how: '<path d="M3 5h.2M8 5h13M3 12h.2M8 12h13M3 19h.2M8 19h13"/>',
   language:
     '<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.1" ry="9.5"/><path d="M2.5 12h19"/>',
   github:
@@ -11,7 +10,7 @@ const icons = {
 
 export function renderHeader(page, en) {
   const root = page === "playground" ? "./" : en ? "../../" : "../";
-  const locale = en ? "en/" : "";
+  const docs = `${root}docs/`;
 
   function link(id, title, href, attrs = "") {
     const active = id === page ? 'aria-current="page"' : "";
@@ -27,9 +26,8 @@ export function renderHeader(page, en) {
     <a class="brand" href="${root}"><img width="34" height="34" alt="" src="${root}logo.svg">yubin</a>
     <nav aria-label="${en ? "Main navigation" : "メインメニュー"}">
       ${link("playground", "Playground", root, 'class="playground-link"')}
-      ${link("docs", en ? "Documentation" : "ドキュメント", `${root}docs/${locale}`)}
-      ${link("how", en ? "How it works" : "検索の仕組み", `${root}how-it-works/${locale}`)}
-      ${page === "playground" ? "" : link("language", en ? "日本語" : "English", en ? "../" : "./en/", `id="language" hreflang="${language}" lang="${language}"`)}
+      ${link("docs", en ? "Documentation" : "ドキュメント", en ? `${docs}en/` : docs)}
+      ${link("language", en ? "日本語" : "English", en ? docs : `${docs}en/`, `id="language" hreflang="${language}" lang="${language}"`)}
       ${link("github", "GitHub", "https://github.com/tk1024/yubin", 'target="_blank" rel="noopener noreferrer"')}
     </nav>
   </div></header>`;

@@ -1,11 +1,6 @@
 body {
   background: white;
 }
-header {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-}
 .intro {
   display: flex;
   align-items: center;
@@ -124,11 +119,6 @@ article .demo {
 article .demo {
   font-weight: 600;
   text-decoration: none;
-}
-.guide-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 24px;
 }
 article .demo:hover {
   text-decoration: underline;
@@ -285,89 +275,4 @@ article code a:hover {
   background: #33516b;
   outline: 2px solid #68dfd1;
   border-radius: 2px;
-}
-
-.lookup-example {
-  margin: 26px 0;
-  padding: 14px 20px 8px;
-  min-width: 0;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-.lookup-example legend {
-  padding: 0 6px;
-  font-size: 14px;
-  font-weight: 650;
-  color: #465671;
-}
-.address-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.address-options label {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  border-radius: 7px;
-  padding: 7px 12px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  background: #f0f3f8;
-}
-.address-options input {
-  margin: 0;
-  accent-color: var(--red);
-}
-.address-options label:hover,
-.address-options label:has(:checked) {
-  color: #c52736;
-  background: #fff1f1;
-}
-.address-options label:has(:focus-visible) {
-  outline: 3px solid #4383cf;
-  outline-offset: 2px;
-}
-.matches {
-  order: 1;
-  flex: 0 0 100%;
-  margin-top: 10px;
-}
-.address-options label:not(:has(:checked)) + .matches {
-  display: none;
-}
-.matches ul {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0 0;
-}
-.matches li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 0;
-  margin: 0;
-  border-top: 1px solid var(--border);
-}
-.matches li code {
-  font-variant-numeric: tabular-nums;
-  background: none;
-  padding: 0;
-}
-.matches .row code {
-  font-size: 13px;
-}
-@media (max-width: 570px) {
-  .lookup-example {
-    padding: 10px 13px 6px;
-  }
-  .address-options label {
-    flex: 1 0 100%;
-    min-height: 42px;
-  }
-  .matches li {
-    font-size: 13px;
-  }
 }
