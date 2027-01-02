@@ -11,7 +11,12 @@
         "src/normalize.ts",
         "src/lite.ts",
         "src/suggest.ts",
-        "src/reverse.ts"
+        "src/reverse.ts",
+        "src/async/*.worker.ts",
+        "src/async/index.ts",
+        "src/async/lite.ts",
+        "src/async/suggest.ts",
+        "src/async/reverse.ts"
       ]
     },
     "playground": {

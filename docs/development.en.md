@@ -30,13 +30,17 @@ Run Knip after `pnpm test:playground`, which includes the build, so it can resol
 
 The dictionary and library build commands run `pnpm build:scripts` to compile the development scripts into `raw/tools/`. Run the scripts from the repository root.
 
-`pnpm build` follows the five public entry points in `tsconfig.build.json`. The build script in `build.config.ts` generates declarations with the TypeScript 7.1 synchronous API (`typescript/sync`) and compiles each module to ESM and CommonJS with esbuild. Emitting separate files lets the standard and lite entry points share the address dictionary cache.
+`pnpm build` runs `build.config.ts` with the settings in `tsconfig.build.json`. The script generates declarations with the TypeScript 7.1 synchronous API (`typescript/sync`) and uses esbuild to emit the five synchronous entry points as ESM and CommonJS. Emitting separate files lets `yubin` and `yubin/lite` share the address dictionary cache.
+
+The four async browser entry points (`yubin/async`, `yubin/async/lite`, `yubin/async/suggest` and `yubin/async/reverse`) are ESM only. Keep the relative path in `new Worker(new URL(..., import.meta.url), { type: "module" })` a string literal so bundlers can discover each worker. `pnpm build` checks each worker URL, verifies the dictionaries bundled with each worker, and checks that `dist/async/` contains no CommonJS code or declarations.
 
 Use extensionless relative paths to import TypeScript files under `src/`. The build rewrites references in JavaScript and declarations for each format. Both formats share dictionaries through `#dict/*` imports in place of `__generated__/*.cjs`.
 
 ## Measuring bundle size
 
-Run `pnpm size:browser` after `pnpm build`. The script measures browser bundles with all exports retained, minified by esbuild and compressed with gzip level 6 (1 KB = 1,000 B).
+Run `pnpm size:browser` after `pnpm build`. The script retains all exports for each entry point and measures the browser bundle after minification with esbuild and compression with gzip level 6 (1 KB = 1,000 B).
+
+`all` bundles the five synchronous entry points together, counting each shared dictionary once. For each async entry point, the script compresses the client (`clientGzip`) and the worker with its dictionaries (`workerGzip`) separately and reports their sum as `gzip`.
 
 ### Comparing size and lookup time in CI
 
@@ -71,7 +75,7 @@ Suggestions and reverse lookup reconstruct search keys from the address hierarch
 Run `pnpm check:package` after `pnpm build`.
 
 - The script compares the code, declarations and dictionaries in the `npm pack` tarball with the local build and checks that it includes the data manifest and licensing information. To verify an existing tarball from the same build, run `pnpm check:package ./yubin-x.y.z.tgz`.
-- publint and Are the Types Wrong? check package metadata and type resolution for all five entry points.
+- publint checks the package metadata for all nine entry points. Are the Types Wrong? (`attw`) checks type resolution for the five synchronous entry points in both ESM and CommonJS and uses the `esm-only` profile for the four async entry points.
 - A 64 KiB limit per JavaScript file helps catch accidental embedding of large dictionaries in code.
 
 After publication, select the new version on [Socket](https://socket.dev/npm/package/yubin) and check for obfuscation alerts. Version 0.2.5 embedded compressed address data as Base64 in JavaScript. If an alert persists, compare the flagged file with the source used for the release. If the evidence indicates a false positive, include the version, file and build steps in a [report to Socket](https://docs.socket.dev/docs/socket-firewall-free).

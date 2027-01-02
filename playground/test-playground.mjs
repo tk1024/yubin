@@ -1,7 +1,6 @@
 // 辞書生成後、初回のみ pnpm --dir playground exec playwright install chromium を実行。
 // pnpm test:playground で本番と同じビルドをChromiumで確認する。
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { preview } from "vite";
@@ -9,6 +8,7 @@ import { getAddress } from "yubin";
 import { getAddress as getLiteAddress } from "yubin/lite";
 import { resolvePostalCode } from "yubin/reverse";
 import { suggest } from "yubin/suggest";
+import { loadedDictionaries } from "./test-dictionaries.mjs";
 
 let server;
 let browser;
@@ -63,13 +63,11 @@ async function checkResult(page, code, value) {
 function checkPage(page, input, offset = 0) {
   return checkResult(
     page,
-    `suggest("${input}", { limit: 10, offset: ${offset},`,
+    `await suggest("${input}", { limit: 10, offset: ${offset},`,
     suggest(input, { limit: 10, offset }),
   );
 }
 
-// Vite が埋め込む辞書の先頭バイトを照合し、共有チャンクへの混入も検出する。
-const dictionaries = ["address", "chunks", "kana", "offices", "reverse"];
 for (const [hash, code, value, expected] of [
   ["#postal", '"yubin"', getAddress("150-0001"), ["chunks", "kana", "offices"]],
   ["#lite", '"yubin/lite"', getLiteAddress("150-0001"), ["chunks", "offices"]],
@@ -81,7 +79,7 @@ for (const [hash, code, value, expected] of [
   ],
   [
     "#suggest",
-    '"yubin/suggest"',
+    '"yubin/async/suggest"',
     suggest("中央区", { limit: 10 }),
     ["address"],
   ],
@@ -90,15 +88,8 @@ for (const [hash, code, value, expected] of [
     const scripts = [];
     const page = await open(t, hash, scripts);
     await checkResult(page, code, value);
-    const sources = await Promise.all(scripts.map((res) => res.text()));
-    const loaded = dictionaries.filter((name) => {
-      const bytes = readFileSync(
-        new URL(`../dist/data/${name}.bin`, import.meta.url),
-      );
-      const prefix = bytes.subarray(0, 96).toString("base64");
-      return sources.some((source) => source.includes(prefix));
-    });
-    assert.deepEqual(loaded, expected);
+    assert.deepEqual(await loadedDictionaries(scripts), expected);
+    assert.equal(page.workers().length, hash === "#suggest" ? 1 : 0);
   });
 }
 

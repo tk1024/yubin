@@ -69,23 +69,26 @@ function useSearch(form: Form) {
   const [view, setView] = useState<View>(() => ({ form, search: plan(form) }));
   useLayoutEffect(() => {
     if (form.phase === "composing") return;
-    let cancelled = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     async function run() {
       const search = plan(form);
       setView({ form, search });
       if (!search.input.trim()) return;
       try {
         const lookup = await loadLookup(search);
-        if (!cancelled) setView({ form, search, result: lookup() });
+        if (signal.aborted) return;
+        const result = await lookup(signal);
+        if (!signal.aborted) setView({ form, search, result });
       } catch {
-        if (!cancelled) setView({ form, search, error: true });
+        if (!signal.aborted) setView({ form, search, error: true });
       }
     }
     let timer: number | undefined;
     if (form.phase === "typing") timer = window.setTimeout(run, 140);
     else run();
     return () => {
-      cancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [form]);

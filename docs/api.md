@@ -139,7 +139,7 @@ if (first.hasMore) {
 | `level` | 最後に一致した階層。下記の5つのフィールド名のいずれか |
 | `prefecture`, `county`, `city`, `ward`, `town` | 都道府県、郡、市区町村、政令市の区、町名。該当しない欄は空文字。東京23区は `city` に入ります。 |
 
-サジェストでは、初めて空白以外の文字を入力したときに辞書を同期的に展開し、以後は再利用します。ブラウザで初回の入力時に画面が止まる場合は、Web Worker 内での実行を検討してください。
+初めて空白以外の文字を入力したときに辞書を同期的に展開し、以後は再利用します。ブラウザで辞書の展開中も入力を受け付けるには、`yubin/async/suggest` を使います。
 
 <!-- docs:reverse -->
 ### `getPostalCode(input: string, options?: ReverseOptions): string | null`
@@ -228,6 +228,53 @@ const result = resolvePostalCode("札幌市中央区南三条西11丁目 札幌�
 京都市では区・町名と通り名の組み合わせを照合します。北海道では、全国町字マスターと日本郵便の表記を照合できる場合に「北一条西」と「北1条西」を同じ町域として扱います。大字・字の省略は登録された親町域と小字の関係を使い、「十文字」などの地名は保持します。
 
 このほか、金沢市の町字マスターに収録された「浅野本町ロ」のような表記や、市名の「宝塚市」「塩釜市」に対応します。全国の漢数字や異体字を一律に変換する処理は行いません。
+
+<!-- docs:async -->
+## ブラウザでの非同期検索
+
+非同期版は辞書の展開と検索を Web Worker で実行するため、初回の検索中も画面を操作できます。各検索関数は `Promise` を返し、`await` すると同期版と同じ結果が得られます。
+
+| モジュール | 関数 | `await` した結果の型 |
+|---|---|---|
+| `yubin/async` | `getAddress` | `Address \| null` |
+| `yubin/async/lite` | `getAddress` | `LiteAddress \| null` |
+| `yubin/async/suggest` | `suggest` | `SuggestResult` |
+| `yubin/async/reverse` | `getPostalCode` | `string \| null` |
+| `yubin/async/reverse` | `resolvePostalCode` | `PostalCodeResult` |
+
+各モジュールは最初の検索または `preload()` で専用の Worker を起動し、次の検索でも再利用します。次の例では、住所欄にフォーカスした時点で辞書の展開を始め、入力が変わるたびに前の検索を取り消します。
+
+```ts
+import { preload, suggest } from "yubin/async/suggest";
+
+const input = document.querySelector<HTMLInputElement>("#address")!;
+input.addEventListener("focus", () => preload().catch(console.error), {
+  once: true,
+});
+
+let previous: AbortController | undefined;
+input.addEventListener("input", async () => {
+  previous?.abort();
+  previous = new AbortController();
+  const { signal } = previous;
+  try {
+    const { items } = await suggest(input.value, { limit: 5, signal });
+    console.log(items);
+  } catch (error) {
+    if (!signal.aborted) console.error(error);
+  }
+});
+```
+
+- どの検索関数でも第2引数に `{ signal }` を渡せます。`abort()` で待機中の検索を取り消し、すでに計算中なら結果を破棄します。いずれも `Promise` は `signal.reason` で拒否されます。
+- `preload(): Promise<void>` は辞書の準備が済むと完了します。地域や入力の先頭文字に応じた処理は初回の検索時に行います。
+- `terminate(): void` はそのモジュールの Worker を終了します。処理中や待機中の呼び出しは `AbortError` で失敗し、次に使うときは新しい Worker が起動します。
+
+非同期版はブラウザ向けの ESM です。`new Worker(new URL(..., import.meta.url), { type: "module" })` に対応したバンドラーを使ってください。Worker を起動できない環境では検索と `preload()` が失敗します。Node.js では同期版を使ってください。
+
+Vite では開発時も本番ビルドでも追加設定は不要です。esbuild 単体では Worker もエントリに指定し、たとえばサジェストなら `node_modules/yubin/dist/async/yubin-suggest.worker.mjs` を同名で呼び出し側の ESM ファイルと同じディレクトリに出力します。
+
+初回は Worker と辞書を読み込みます。以降はその Worker が動いている間、オフラインで検索できます。モジュールごとに専用の Worker を使うため、複数の機能を使う場合は共通の辞書をそれぞれが展開します。
 
 <!-- docs:types -->
 ## 住所の型

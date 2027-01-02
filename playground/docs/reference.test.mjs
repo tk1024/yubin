@@ -50,6 +50,17 @@ describe.each([
     if (search.name !== name) expect(label).toContain(search.name);
   });
 
+  it("ガイドの非同期検索に全モジュールと中断の例を載せる", () => {
+    const title =
+      language === "ja" ? "ブラウザでの非同期検索" : "Async browser search";
+    expect(html).toContain(`<a href="#async" title="${title}">${title}</a>`);
+    const body = html.split('<section id="async">')[1].split("</section>")[0];
+    for (const path of ["", "/lite", "/reverse", "/suggest"])
+      expect(body).toContain(`<code>yubin/async${path}</code>`);
+    expect(body).toContain("<code>Address | null</code>");
+    expect(body).toContain("AbortController");
+  });
+
   it("コード例に含まれるマーカーは無視する", () => {
     const sample = "\n```html\n<!-- docs:start -->\n```\n";
     expect(renderReference(markdown + sample, language)).toBe(html);

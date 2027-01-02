@@ -5,6 +5,7 @@ const reverseDemo = { hash: "reverse", name: "resolvePostalCode" };
 const pages = [
   ["features", "特徴", "Features"],
   ["start", "はじめに", "Quick start"],
+  ["async", "ブラウザでの非同期検索", "Async browser search"],
   ["sizes", "バンドルサイズ", "Bundle size"],
   [
     "postal",

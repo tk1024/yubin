@@ -7,7 +7,7 @@
     "declarationMap": false,
     "noEmitOnError": true
   },
-  "include": [],
+  "include": ["src/async/*.ts"],
   "files": [
     "src/index.ts",
     "src/lite.ts",
